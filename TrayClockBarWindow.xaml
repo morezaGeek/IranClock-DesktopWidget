@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Tehran Tray Clock"
         SizeToContent="Width"
-        MinWidth="84"
+        MinWidth="86"
         Height="42"
         AllowsTransparency="True"
         WindowStyle="None"

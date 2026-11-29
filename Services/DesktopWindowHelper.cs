@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
@@ -170,8 +172,8 @@ namespace TehranWidget.Services
                 }
                 else
                 {
-                    // "OverClock": Right next to Sound & Network icons (covers native clock slot)
-                    leftDip = tbRightDip - barWidthDip - 6.0 + offsetX;
+                    // "OverClock": Right next to Sound & Network icons (covers native clock slot, keeps Show Desktop edge accessible)
+                    leftDip = tbRightDip - barWidthDip - 8.0 + offsetX;
                 }
 
                 double minLeft = tbLeftDip + 4.0;
@@ -248,15 +250,62 @@ namespace TehranWidget.Services
                 : System.Windows.Media.Color.FromRgb(22, 29, 42);
         }
 
+        private static readonly HashSet<string> ShellWindowClasses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Shell_TrayWnd",
+            "Shell_SecondaryTrayWnd",
+            "WorkerW",
+            "Progman",
+            "Windows.UI.Core.CoreWindow",
+            "Shell_InputSwitchTopLevelWindow",
+            "NotifyIconOverflowWindow",
+            "TopLevelWindowForOverflowXamlIsland",
+            "Xaml_WindowedPopupClass",
+            "ControlCenterWindow",
+            "TaskListThumbnailWnd",
+            "ForegroundStaging"
+        };
+
+        private static readonly HashSet<string> ShellProcessNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "explorer",
+            "ShellExperienceHost",
+            "SearchHost",
+            "StartMenuExperienceHost",
+            "ShellHost",
+            "LockApp"
+        };
+
         public static bool IsFullscreenAppActive(IntPtr ownMainHwnd, IntPtr ownBarHwnd)
         {
             try
             {
+                if (SHQueryUserNotificationState(out int state) == 0)
+                {
+                    // QUNS_RUNNING_D3D_FULL_SCREEN (3) or QUNS_PRESENTATION_MODE (4)
+                    if (state == 3 || state == 4)
+                    {
+                        return true;
+                    }
+                }
+
                 IntPtr fg = GetForegroundWindow();
                 if (fg == IntPtr.Zero || fg == ownMainHwnd || fg == ownBarHwnd) return false;
 
                 string cls = GetWindowClassName(fg);
-                if (cls == "Shell_TrayWnd" || cls == "WorkerW" || cls == "Progman") return false;
+                if (ShellWindowClasses.Contains(cls)) return false;
+
+                uint pid;
+                GetWindowThreadProcessId(fg, out pid);
+                if (pid != 0)
+                {
+                    try
+                    {
+                        using Process proc = Process.GetProcessById((int)pid);
+                        if (ShellProcessNames.Contains(proc.ProcessName)) return false;
+                    }
+                    catch { }
+                }
 
                 if (GetWindowRect(fg, out RECT r))
                 {
@@ -264,7 +313,39 @@ namespace TehranWidget.Services
                     int h = r.Bottom - r.Top;
                     int screenW = GetSystemMetrics(0); // SM_CXSCREEN
                     int screenH = GetSystemMetrics(1); // SM_CYSCREEN
-                    return r.Left <= 0 && r.Top <= 0 && w >= screenW && h >= screenH;
+                    if (r.Left <= 0 && r.Top <= 0 && w >= screenW && h >= screenH)
+                    {
+                        // Only treat borderless/captionless full-screen windows as true fullscreen
+                        const int GWL_STYLE = -16;
+                        const long WS_CAPTION = 0x00C00000L;
+                        long style = (IntPtr.Size == 8 ? GetWindowLongPtr64(fg, GWL_STYLE).ToInt64() : GetWindowLong32(fg, GWL_STYLE));
+                        return (style & WS_CAPTION) != WS_CAPTION;
+                    }
+                }
+            }
+            catch
+            {
+                // Safe default.
+            }
+            return false;
+        }
+
+        public static bool IsTaskbarAboveWindow(IntPtr windowHwnd)
+        {
+            if (windowHwnd == IntPtr.Zero) return false;
+            try
+            {
+                IntPtr taskbarHwnd = FindWindow("Shell_TrayWnd", null);
+                if (taskbarHwnd == IntPtr.Zero) return false;
+
+                const uint GW_HWNDPREV = 3;
+                IntPtr cur = GetWindow(windowHwnd, GW_HWNDPREV);
+                int steps = 0;
+                while (cur != IntPtr.Zero && steps < 40)
+                {
+                    if (cur == taskbarHwnd) return true;
+                    cur = GetWindow(cur, GW_HWNDPREV);
+                    steps++;
                 }
             }
             catch
@@ -280,6 +361,18 @@ namespace TehranWidget.Services
             GetClassName(hwnd, sb, sb.Capacity);
             return sb.ToString();
         }
+
+        [DllImport("shell32.dll")]
+        private static extern int SHQueryUserNotificationState(out int pquns);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+        private static extern IntPtr GetWindowLongPtr64(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+        private static extern int GetWindowLong32(IntPtr hWnd, int nIndex);
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern IntPtr FindWindow(string lpClassName, string? lpWindowName);

@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -13,20 +14,23 @@ namespace TehranWidget
 {
     public partial class TrayClockBarWindow : Window
     {
+        private const int WM_WINDOWPOSCHANGING = 0x0046;
         private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
         private const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
         private const uint WINEVENT_OUTOFCONTEXT = 0x0000;
         private const uint SWP_NOSIZE = 0x0001;
         private const uint SWP_NOMOVE = 0x0002;
+        private const uint SWP_NOZORDER = 0x0004;
         private const uint SWP_NOACTIVATE = 0x0010;
         private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
 
         private readonly TehranClockService _clockService;
         private readonly IntPtr _mainWindowHwnd;
         private readonly bool _previewMode;
-        private readonly DispatcherTimer _trayTrackTimer;
+        private readonly DispatcherTimer _guardTimer;
 
         private IntPtr _hwnd;
+        private HwndSource? _hwndSource;
         private IntPtr _fgHook;
         private IntPtr _trayLocHook;
         private WinEventDelegate? _fgDelegate;
@@ -56,12 +60,12 @@ namespace TehranWidget
             _mainWindowHwnd = mainWindowHwnd;
             _previewMode = previewMode;
 
-            // Lightweight integer-only guard timer active ONLY in LeftOfTray mode
-            _trayTrackTimer = new DispatcherTimer(DispatcherPriority.Background)
+            // Zero-allocation Z-order & tray-position guard timer
+            _guardTimer = new DispatcherTimer(DispatcherPriority.Background)
             {
-                Interval = TimeSpan.FromMilliseconds(1200)
+                Interval = TimeSpan.FromMilliseconds(600)
             };
-            _trayTrackTimer.Tick += (_, _) => SyncPositionIfTrayRectChanged();
+            _guardTimer.Tick += (_, _) => RunLightweightGuardTick();
 
             SourceInitialized += OnSourceInitialized;
             Closed += OnClosed;
@@ -71,6 +75,9 @@ namespace TehranWidget
         {
             _hwnd = new WindowInteropHelper(this).Handle;
             DesktopWindowHelper.ApplyToolWindowNoActivateStyle(_hwnd);
+            _hwndSource = HwndSource.FromHwnd(_hwnd);
+            _hwndSource?.AddHook(WndProcHook);
+
             ApplyPlacementStyle(_placementMode);
             RepositionOnTaskbar();
 
@@ -88,9 +95,10 @@ namespace TehranWidget
 
                 if (_placementMode == "LeftOfTray")
                 {
-                    StartLeftOfTrayTracking();
+                    StartLeftOfTrayHook();
                 }
 
+                _guardTimer.Start();
                 SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
             }
         }
@@ -105,11 +113,11 @@ namespace TehranWidget
             {
                 if (_placementMode == "LeftOfTray")
                 {
-                    StartLeftOfTrayTracking();
+                    StartLeftOfTrayHook();
                 }
                 else
                 {
-                    StopLeftOfTrayTracking();
+                    StopLeftOfTrayHook();
                 }
             }
 
@@ -224,9 +232,48 @@ namespace TehranWidget
             Left = leftDip;
             Top = topDip;
 
-            if (_hwnd != IntPtr.Zero && !_isHiddenForFullscreen)
+            EnsureAboveTaskbar();
+        }
+
+        private void EnsureAboveTaskbar()
+        {
+            if (_hwnd != IntPtr.Zero && !_isHiddenForFullscreen && !_previewMode)
             {
                 SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+        }
+
+        private void RunLightweightGuardTick()
+        {
+            if (_hwnd == IntPtr.Zero || _previewMode) return;
+
+            bool fullscreen = TaskbarGeometryHelper.IsFullscreenAppActive(_mainWindowHwnd, _hwnd);
+            if (fullscreen && !_isHiddenForFullscreen)
+            {
+                _isHiddenForFullscreen = true;
+                Hide();
+                return;
+            }
+
+            if (!fullscreen && _isHiddenForFullscreen)
+            {
+                _isHiddenForFullscreen = false;
+                Show();
+                RepositionOnTaskbar();
+                return;
+            }
+
+            if (!_isHiddenForFullscreen)
+            {
+                if (TaskbarGeometryHelper.IsTaskbarAboveWindow(_hwnd))
+                {
+                    EnsureAboveTaskbar();
+                }
+
+                if (_placementMode == "LeftOfTray")
+                {
+                    SyncPositionIfTrayRectChanged();
+                }
             }
         }
 
@@ -245,7 +292,7 @@ namespace TehranWidget
             }
         }
 
-        private void StartLeftOfTrayTracking()
+        private void StartLeftOfTrayHook()
         {
             if (_trayLocHook == IntPtr.Zero &&
                 TaskbarGeometryHelper.TryGetTrayHandles(out _, out _, out uint trayThreadId, out uint explorerPid) &&
@@ -261,16 +308,10 @@ namespace TehranWidget
                     trayThreadId,
                     WINEVENT_OUTOFCONTEXT);
             }
-
-            if (!_trayTrackTimer.IsEnabled)
-            {
-                _trayTrackTimer.Start();
-            }
         }
 
-        private void StopLeftOfTrayTracking()
+        private void StopLeftOfTrayHook()
         {
-            _trayTrackTimer.Stop();
             if (_trayLocHook != IntPtr.Zero)
             {
                 UnhookWinEvent(_trayLocHook);
@@ -298,27 +339,19 @@ namespace TehranWidget
             int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
         {
             if (_hwnd == IntPtr.Zero) return;
+            RunLightweightGuardTick();
+        }
 
-            bool fullscreen = TaskbarGeometryHelper.IsFullscreenAppActive(_mainWindowHwnd, _hwnd);
-            if (fullscreen && !_isHiddenForFullscreen)
+        private IntPtr WndProcHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == WM_WINDOWPOSCHANGING && !_isHiddenForFullscreen && !_previewMode)
             {
-                _isHiddenForFullscreen = true;
-                Hide();
+                WINDOWPOS wp = Marshal.PtrToStructure<WINDOWPOS>(lParam);
+                wp.hwndInsertAfter = HWND_TOPMOST;
+                wp.flags &= ~SWP_NOZORDER;
+                Marshal.StructureToPtr(wp, lParam, false);
             }
-            else if (!fullscreen && _isHiddenForFullscreen)
-            {
-                _isHiddenForFullscreen = false;
-                Show();
-                RepositionOnTaskbar();
-            }
-            else if (!fullscreen)
-            {
-                if (_placementMode == "LeftOfTray")
-                {
-                    SyncPositionIfTrayRectChanged();
-                }
-                SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            }
+            return IntPtr.Zero;
         }
 
         private void TrayPill_MouseEnter(object sender, MouseEventArgs e)
@@ -341,9 +374,13 @@ namespace TehranWidget
             }
         }
 
-        private void TrayPill_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        private async void TrayPill_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
             WindowsShellHelper.ToggleNotificationCenterAndCalendar();
+            await Task.Delay(120);
+            EnsureAboveTaskbar();
+            await Task.Delay(230);
+            EnsureAboveTaskbar();
         }
 
         private void MenuCalendarNotifications_Click(object sender, RoutedEventArgs e) => WindowsShellHelper.ToggleNotificationCenterAndCalendar();
@@ -354,12 +391,15 @@ namespace TehranWidget
 
         private void OnClosed(object? sender, EventArgs e)
         {
-            StopLeftOfTrayTracking();
+            _guardTimer.Stop();
+            StopLeftOfTrayHook();
             if (_fgHook != IntPtr.Zero)
             {
                 UnhookWinEvent(_fgHook);
                 _fgHook = IntPtr.Zero;
             }
+            _hwndSource?.RemoveHook(WndProcHook);
+            _hwndSource = null;
             if (!_previewMode)
             {
                 SystemEvents.DisplaySettingsChanged -= SystemEvents_DisplaySettingsChanged;
@@ -369,6 +409,18 @@ namespace TehranWidget
         private delegate void WinEventDelegate(
             IntPtr hWinEventHook, uint eventType, IntPtr hwnd,
             int idObject, int idChild, uint dwEventThread, uint dwmsEventTime);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WINDOWPOS
+        {
+            public IntPtr hwnd;
+            public IntPtr hwndInsertAfter;
+            public int x;
+            public int y;
+            public int cx;
+            public int cy;
+            public uint flags;
+        }
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
