@@ -6,14 +6,14 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <AssemblyName>TehranWidget</AssemblyName>
+    <AssemblyName>IranClockDesktopWidget</AssemblyName>
     <RootNamespace>TehranWidget</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <AssemblyTitle>Tehran Clock &amp; Weather Widget</AssemblyTitle>
-    <Product>Tehran Clock &amp; Weather Widget</Product>
-    <Description>Lightweight Windows 11 Desktop Widget for Tehran Time, Jalali Date &amp; Weather</Description>
-    <Company>TehranWidget</Company>
+    <AssemblyTitle>IranClock&amp;DesktopWidget</AssemblyTitle>
+    <Product>IranClock&amp;DesktopWidget</Product>
+    <Description>Lightweight Windows 11 Desktop Widget for Iran Time, Jalali Date &amp; Weather</Description>
+    <Company>morezaGeek</Company>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Installer\**\*.cs" />

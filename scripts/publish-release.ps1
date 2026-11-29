@@ -29,11 +29,11 @@ git push origin $tag
 
 $relDir = Join-Path $repoRoot ("release\v" + $ver)
 gh release create $tag `
-    (Join-Path $relDir "TehranWidgetSetup.exe") `
-    (Join-Path $relDir ("TehranWidgetSetup-v" + $ver + ".exe")) `
-    (Join-Path $relDir ("TehranWidget-Portable-v" + $ver + ".zip")) `
+    (Join-Path $relDir "IranClockDesktopWidgetSetup.exe") `
+    (Join-Path $relDir ("IranClockDesktopWidgetSetup-v" + $ver + ".exe")) `
+    (Join-Path $relDir ("IranClockDesktopWidget-Portable-v" + $ver + ".zip")) `
     (Join-Path $relDir "SHA256SUMS.txt") `
-    --title "Tehran Clock & Weather $tag" `
+    --title "IranClock&DesktopWidget $tag" `
     --generate-notes
 
 Write-Host "Published GitHub Release $tag successfully!" -ForegroundColor Green

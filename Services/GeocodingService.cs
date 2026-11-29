@@ -18,7 +18,7 @@ namespace TehranWidget.Services
             {
                 Timeout = TimeSpan.FromSeconds(8)
             };
-            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("TehranDesktopWidget/2.0");
+            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("IranClockDesktopWidget/1.1");
         }
 
         public async Task<List<CityOption>> SearchCitiesAsync(string query, CancellationToken cancellationToken = default)

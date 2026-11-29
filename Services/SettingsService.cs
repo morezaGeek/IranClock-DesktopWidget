@@ -17,11 +17,27 @@ namespace TehranWidget.Services
 
         public SettingsService()
         {
-            string appDataDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "TehranDesktopWidget");
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string appDataDir = Path.Combine(localAppData, "IranClockDesktopWidget");
             Directory.CreateDirectory(appDataDir);
             _settingsPath = Path.Combine(appDataDir, "settings.json");
+
+            // Seamless migration from legacy TehranDesktopWidget settings
+            if (!File.Exists(_settingsPath))
+            {
+                try
+                {
+                    string legacySettings = Path.Combine(localAppData, "TehranDesktopWidget", "settings.json");
+                    if (File.Exists(legacySettings))
+                    {
+                        File.Copy(legacySettings, _settingsPath, overwrite: false);
+                    }
+                }
+                catch
+                {
+                    // Ignore migration failure and fall back cleanly.
+                }
+            }
         }
 
         public WidgetSettings Load()

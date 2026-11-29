@@ -24,7 +24,7 @@ namespace TehranWidget.Services
     public sealed class UpdateService
     {
         public const string RepoOwner = "morezaGeek";
-        public const string RepoName = "TehranDesktopWidget";
+        public const string RepoName = "IranClock-DesktopWidget";
         public const string RepoUrl = "https://github.com/" + RepoOwner + "/" + RepoName;
         public const string LatestReleaseApiUrl =
             "https://api.github.com/repos/" + RepoOwner + "/" + RepoName + "/releases/latest";
@@ -37,7 +37,7 @@ namespace TehranWidget.Services
             {
                 Timeout = TimeSpan.FromSeconds(15)
             };
-            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd($"TehranDesktopWidget/{GetCurrentVersion()}");
+            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd($"IranClockDesktopWidget/{GetCurrentVersion()}");
             _httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         }
 
@@ -120,7 +120,7 @@ namespace TehranWidget.Services
                     string dlUrl = asset.TryGetProperty("browser_download_url", out JsonElement uEl) ? (uEl.GetString() ?? "") : "";
                     if (!IsTrustedGitHubUrl(dlUrl)) continue;
 
-                    if (string.Equals(name, "TehranWidgetSetup.exe", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(name, "IranClockDesktopWidgetSetup.exe", StringComparison.OrdinalIgnoreCase))
                     {
                         setupUrl = dlUrl;
                         setupName = name;
@@ -160,13 +160,13 @@ namespace TehranWidget.Services
                 return false;
             }
 
-            string tempDir = Path.Combine(Path.GetTempPath(), "TehranWidgetUpdate");
+            string tempDir = Path.Combine(Path.GetTempPath(), "IranClockDesktopWidgetUpdate");
             Directory.CreateDirectory(tempDir);
-            string installerPath = Path.Combine(tempDir, "TehranWidgetSetup.exe");
+            string installerPath = Path.Combine(tempDir, "IranClockDesktopWidgetSetup.exe");
 
             using (var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
             {
-                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd($"TehranDesktopWidget/{GetCurrentVersion()}");
+                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd($"IranClockDesktopWidget/{GetCurrentVersion()}");
 
                 using HttpResponseMessage response = await dlClient.GetAsync(
                     update.InstallerDownloadUrl,

@@ -92,7 +92,7 @@ namespace TehranWidget.Services
             _notifyIcon = new Forms.NotifyIcon
             {
                 Icon = icon ?? Drawing.SystemIcons.Application,
-                Text = "Tehran Clock & Weather",
+                Text = "IranClock&DesktopWidget",
                 ContextMenuStrip = menu,
                 Visible = true
             };

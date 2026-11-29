@@ -625,14 +625,18 @@ namespace TehranWidget.Services
     public static class StartupManager
     {
         private const string RunRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string AppKeyName = "TehranDesktopWidget";
+        private const string AppKeyName = "IranClockDesktopWidget";
+        private const string LegacyAppKeyName = "TehranDesktopWidget";
 
         public static bool IsStartupEnabled()
         {
             try
             {
                 using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunRegistryPath, writable: false);
-                return key?.GetValue(AppKeyName) is string val && !string.IsNullOrWhiteSpace(val);
+                if (key == null) return false;
+                bool hasNew = key.GetValue(AppKeyName) is string valNew && !string.IsNullOrWhiteSpace(valNew);
+                bool hasLegacy = key.GetValue(LegacyAppKeyName) is string valOld && !string.IsNullOrWhiteSpace(valOld);
+                return hasNew || hasLegacy;
             }
             catch
             {
@@ -647,6 +651,8 @@ namespace TehranWidget.Services
                 using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunRegistryPath, writable: true)
                     ?? Registry.CurrentUser.CreateSubKey(RunRegistryPath, writable: true);
                 if (key == null) return;
+
+                key.DeleteValue(LegacyAppKeyName, throwOnMissingValue: false);
 
                 if (enable)
                 {

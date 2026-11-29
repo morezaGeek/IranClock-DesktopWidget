@@ -14,15 +14,15 @@ if (-not [string]::IsNullOrWhiteSpace($VersionOverride)) {
     throw "VERSION file not found at $versionFile"
 }
 
-Write-Host "=== Building Tehran Clock & Weather Widget v$ver ===" -ForegroundColor Cyan
+Write-Host "=== Building IranClock&DesktopWidget v$ver ===" -ForegroundColor Cyan
 
 $releaseDir = Join-Path $repoRoot ("release\v" + $ver)
 $payloadDir = Join-Path $releaseDir "payload"
 $resDir = Join-Path $repoRoot "Installer\Resources"
 $payloadZip = Join-Path $resDir "payload.zip"
-$portableZip = Join-Path $releaseDir ("TehranWidget-Portable-v" + $ver + ".zip")
-$setupGeneric = Join-Path $releaseDir "TehranWidgetSetup.exe"
-$setupVersioned = Join-Path $releaseDir ("TehranWidgetSetup-v" + $ver + ".exe")
+$portableZip = Join-Path $releaseDir ("IranClockDesktopWidget-Portable-v" + $ver + ".zip")
+$setupGeneric = Join-Path $releaseDir "IranClockDesktopWidgetSetup.exe"
+$setupVersioned = Join-Path $releaseDir ("IranClockDesktopWidgetSetup-v" + $ver + ".exe")
 $sumsFile = Join-Path $releaseDir "SHA256SUMS.txt"
 
 if (Test-Path $releaseDir) { Remove-Item $releaseDir -Recurse -Force }
@@ -46,8 +46,8 @@ if (-not (Test-Path $csc)) {
 $asmInfoPath = Join-Path $resDir "InstallerVersionInfo.cs"
 @"
 using System.Reflection;
-[assembly: AssemblyTitle("Tehran Clock & Weather Setup")]
-[assembly: AssemblyProduct("Tehran Clock & Weather Widget")]
+[assembly: AssemblyTitle("IranClock&DesktopWidget Setup")]
+[assembly: AssemblyProduct("IranClock&DesktopWidget")]
 [assembly: AssemblyCompany("morezaGeek")]
 [assembly: AssemblyVersion("$ver.0")]
 [assembly: AssemblyFileVersion("$ver.0")]
@@ -61,7 +61,7 @@ $setupSrc = Join-Path $repoRoot "Installer\SetupApp.cs"
 & $csc /nologo /target:winexe /optimize+ /platform:anycpu `
     "/win32icon:$icoPath" `
     "/out:$setupGeneric" `
-    "/resource:$payloadZip,TehranWidget.payload.zip" `
+    "/resource:$payloadZip,IranClockDesktopWidget.payload.zip" `
     "/r:$fwDir\System.Windows.Forms.dll" `
     "/r:$fwDir\System.Drawing.dll" `
     "/r:$fwDir\System.IO.Compression.dll" `

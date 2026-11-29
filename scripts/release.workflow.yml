@@ -58,9 +58,9 @@ jobs:
           $tag = "${{ steps.meta.outputs.tag }}"
           $dir = "release/v$ver"
           gh release create $tag `
-            "$dir/TehranWidgetSetup.exe" `
-            "$dir/TehranWidgetSetup-v$ver.exe" `
-            "$dir/TehranWidget-Portable-v$ver.zip" `
+            "$dir/IranClockDesktopWidgetSetup.exe" `
+            "$dir/IranClockDesktopWidgetSetup-v$ver.exe" `
+            "$dir/IranClockDesktopWidget-Portable-v$ver.zip" `
             "$dir/SHA256SUMS.txt" `
-            --title "Tehran Clock & Weather $tag" `
+            --title "IranClock&DesktopWidget $tag" `
             --generate-notes

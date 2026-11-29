@@ -25,11 +25,11 @@ namespace TehranWidget.Services
             {
                 Timeout = TimeSpan.FromSeconds(12)
             };
-            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("TehranDesktopWidget/2.0");
+            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("IranClockDesktopWidget/1.1");
 
             _cacheDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "TehranDesktopWidget");
+                "IranClockDesktopWidget");
             Directory.CreateDirectory(_cacheDir);
         }
 

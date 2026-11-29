@@ -109,7 +109,7 @@ namespace TehranWidget
             SelectComboByTag(TrayFormatComboBox, _settings.TrayDateFormat);
             SelectComboByTag(LayerComboBox, _settings.LayerMode);
 
-            VersionLabelText.Text = $"Tehran Clock & Weather {UpdateService.GetCurrentVersionDisplay()}";
+            VersionLabelText.Text = $"IranClock&DesktopWidget {UpdateService.GetCurrentVersionDisplay()}";
             SetUpdateInfo(availableUpdate);
         }
 

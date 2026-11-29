@@ -14,12 +14,17 @@ namespace TehranWidgetSetup
 {
     internal static class Program
     {
-        private const string AppDisplayName = "Tehran Clock & Weather Widget";
-        private const string AppFolderName = "TehranDesktopWidget";
-        private const string UninstallRegKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\TehranDesktopWidget";
+        private const string AppDisplayName = "IranClock&DesktopWidget";
+        private const string LegacyDisplayName = "Tehran Clock & Weather Widget";
+        private const string AppFolderName = "IranClockDesktopWidget";
+        private const string ExeFileName = "IranClockDesktopWidget.exe";
+        private const string UninstallRegKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\IranClockDesktopWidget";
+        private const string LegacyUninstallRegKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\TehranDesktopWidget";
         private const string RunRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string RunValueName = "TehranDesktopWidget";
-        private const string PayloadResourceName = "TehranWidget.payload.zip";
+        private const string RunValueName = "IranClockDesktopWidget";
+        private const string LegacyRunValueName = "TehranDesktopWidget";
+        private const string RepoUrl = "https://github.com/morezaGeek/IranClock-DesktopWidget";
+        private const string PayloadResourceName = "IranClockDesktopWidget.payload.zip";
 
         [STAThread]
         private static int Main(string[] args)
@@ -35,6 +40,7 @@ namespace TehranWidgetSetup
             bool silentUpdate = false;
             bool relaunch = false;
             bool uninstall = false;
+            bool noRegistry = false;
             int waitPid = 0;
             string previewPath = null;
 
@@ -52,6 +58,10 @@ namespace TehranWidgetSetup
                 else if (string.Equals(a, "--uninstall", StringComparison.OrdinalIgnoreCase))
                 {
                     uninstall = true;
+                }
+                else if (string.Equals(a, "--no-registry", StringComparison.OrdinalIgnoreCase))
+                {
+                    noRegistry = true;
                 }
                 else if (string.Equals(a, "--wait-pid", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                 {
@@ -84,7 +94,7 @@ namespace TehranWidgetSetup
 
             if (silentUpdate)
             {
-                return RunSilentUpdate(installDir, waitPid, relaunch);
+                return RunSilentUpdate(installDir, waitPid, relaunch, noRegistry);
             }
 
             using (var form = new SetupForm(installDir))
@@ -107,7 +117,7 @@ namespace TehranWidgetSetup
                 }
             }
             Version v = asm.GetName().Version;
-            return v != null ? string.Format("{0}.{1}.{2}", v.Major, v.Minor, v.Build) : "1.0.0";
+            return v != null ? string.Format("{0}.{1}.{2}", v.Major, v.Minor, v.Build) : "1.1.0";
         }
 
         private static void RenderPreview(string pngPath)
@@ -136,7 +146,7 @@ namespace TehranWidgetSetup
             }
         }
 
-        private static int RunSilentUpdate(string installDir, int waitPid, bool relaunch)
+        private static int RunSilentUpdate(string installDir, int waitPid, bool relaunch, bool noRegistry)
         {
             try
             {
@@ -146,12 +156,17 @@ namespace TehranWidgetSetup
                 }
                 CloseRunningInstancesInDir(installDir, 6000);
                 ExtractEmbeddedPayload(installDir);
+                CleanupLegacyBinaries(installDir);
                 CopySelfAsUninstaller(installDir);
-                RefreshUninstallVersionIfPresent(installDir);
+
+                if (!noRegistry)
+                {
+                    MigrateLegacyRegistrationDuringUpdate(installDir);
+                }
 
                 if (relaunch)
                 {
-                    string exePath = Path.Combine(installDir, "TehranWidget.exe");
+                    string exePath = Path.Combine(installDir, ExeFileName);
                     if (File.Exists(exePath))
                     {
                         Process.Start(new ProcessStartInfo
@@ -180,7 +195,8 @@ namespace TehranWidgetSetup
             string installDir = defaultInstallDir;
             try
             {
-                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(UninstallRegKey, false))
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(UninstallRegKey, false)
+                    ?? Registry.CurrentUser.OpenSubKey(LegacyUninstallRegKey, false))
                 {
                     if (key != null)
                     {
@@ -206,28 +222,20 @@ namespace TehranWidgetSetup
             }
 
             CloseRunningInstancesInDir(installDir, 5000);
-
-            try
-            {
-                string startMenuLink = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.Programs),
-                    AppDisplayName + ".lnk");
-                if (File.Exists(startMenuLink)) File.Delete(startMenuLink);
-
-                string desktopLink = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
-                    AppDisplayName + ".lnk");
-                if (File.Exists(desktopLink)) File.Delete(desktopLink);
-            }
-            catch { }
+            DeleteKnownShortcuts();
 
             try
             {
                 using (RegistryKey runKey = Registry.CurrentUser.OpenSubKey(RunRegKey, true))
                 {
-                    if (runKey != null) runKey.DeleteValue(RunValueName, false);
+                    if (runKey != null)
+                    {
+                        runKey.DeleteValue(RunValueName, false);
+                        runKey.DeleteValue(LegacyRunValueName, false);
+                    }
                 }
                 Registry.CurrentUser.DeleteSubKeyTree(UninstallRegKey, false);
+                Registry.CurrentUser.DeleteSubKeyTree(LegacyUninstallRegKey, false);
             }
             catch { }
 
@@ -269,42 +277,46 @@ namespace TehranWidgetSetup
 
         internal static void CloseRunningInstancesInDir(string installDir, int timeoutMs)
         {
-            try
+            string normDir = Path.GetFullPath(installDir).TrimEnd('\\') + "\\";
+            string[] procNames = { "IranClockDesktopWidget", "TehranWidget" };
+            foreach (string procName in procNames)
             {
-                string normDir = Path.GetFullPath(installDir).TrimEnd('\\') + "\\";
-                Process[] procs = Process.GetProcessesByName("TehranWidget");
-                foreach (Process p in procs)
+                try
                 {
-                    try
+                    Process[] procs = Process.GetProcessesByName(procName);
+                    foreach (Process p in procs)
                     {
-                        string procPath = p.MainModule != null ? p.MainModule.FileName : null;
-                        // Close any TehranWidget instance if installing/updating into same path or standard install
-                        if (string.IsNullOrEmpty(procPath) ||
-                            procPath.StartsWith(normDir, StringComparison.OrdinalIgnoreCase) ||
-                            procPath.IndexOf("TehranDesktopWidget", StringComparison.OrdinalIgnoreCase) >= 0)
+                        try
                         {
-                            if (!p.CloseMainWindow())
+                            string procPath = p.MainModule != null ? p.MainModule.FileName : null;
+                            if (string.IsNullOrEmpty(procPath) ||
+                                procPath.StartsWith(normDir, StringComparison.OrdinalIgnoreCase) ||
+                                procPath.IndexOf("TehranDesktopWidget", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                procPath.IndexOf("IranClockDesktopWidget", StringComparison.OrdinalIgnoreCase) >= 0)
                             {
-                                p.Kill();
-                            }
-                            else if (!p.WaitForExit(timeoutMs))
-                            {
-                                p.Kill();
+                                if (!p.CloseMainWindow())
+                                {
+                                    p.Kill();
+                                }
+                                else if (!p.WaitForExit(timeoutMs))
+                                {
+                                    p.Kill();
+                                }
                             }
                         }
-                    }
-                    catch
-                    {
-                        try { p.Kill(); } catch { }
-                    }
-                    finally
-                    {
-                        p.Dispose();
+                        catch
+                        {
+                            try { p.Kill(); } catch { }
+                        }
+                        finally
+                        {
+                            p.Dispose();
+                        }
                     }
                 }
-                Thread.Sleep(250);
+                catch { }
             }
-            catch { }
+            Thread.Sleep(250);
         }
 
         internal static void ExtractEmbeddedPayload(string installDir)
@@ -364,6 +376,26 @@ namespace TehranWidgetSetup
             }
         }
 
+        internal static void CleanupLegacyBinaries(string installDir)
+        {
+            string[] legacyFiles =
+            {
+                "TehranWidget.exe",
+                "TehranWidget.dll",
+                "TehranWidget.deps.json",
+                "TehranWidget.runtimeconfig.json"
+            };
+            foreach (string f in legacyFiles)
+            {
+                try
+                {
+                    string p = Path.Combine(installDir, f);
+                    if (File.Exists(p)) File.Delete(p);
+                }
+                catch { }
+            }
+        }
+
         internal static void CopySelfAsUninstaller(string installDir)
         {
             try
@@ -381,9 +413,11 @@ namespace TehranWidgetSetup
 
         internal static void RegisterInstallMetadata(string installDir, bool startWithWindows)
         {
-            string exePath = Path.Combine(installDir, "TehranWidget.exe");
+            string exePath = Path.Combine(installDir, ExeFileName);
             string uninstPath = Path.Combine(installDir, "Uninstall.exe");
             string ver = GetSetupVersion();
+
+            try { Registry.CurrentUser.DeleteSubKeyTree(LegacyUninstallRegKey, false); } catch { }
 
             using (RegistryKey key = Registry.CurrentUser.CreateSubKey(UninstallRegKey))
             {
@@ -395,17 +429,18 @@ namespace TehranWidgetSetup
                     key.SetValue("DisplayIcon", exePath);
                     key.SetValue("InstallLocation", installDir);
                     key.SetValue("UninstallString", "\"" + uninstPath + "\" --uninstall");
-                    key.SetValue("URLInfoAbout", "https://github.com/morezaGeek/TehranDesktopWidget");
+                    key.SetValue("URLInfoAbout", RepoUrl);
                     key.SetValue("NoModify", 1, RegistryValueKind.DWord);
                     key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                 }
             }
 
-            if (startWithWindows)
+            using (RegistryKey runKey = Registry.CurrentUser.CreateSubKey(RunRegKey))
             {
-                using (RegistryKey runKey = Registry.CurrentUser.CreateSubKey(RunRegKey))
+                if (runKey != null)
                 {
-                    if (runKey != null)
+                    runKey.DeleteValue(LegacyRunValueName, false);
+                    if (startWithWindows)
                     {
                         runKey.SetValue(RunValueName, "\"" + exePath + "\"");
                     }
@@ -413,15 +448,85 @@ namespace TehranWidgetSetup
             }
         }
 
-        private static void RefreshUninstallVersionIfPresent(string installDir)
+        private static void MigrateLegacyRegistrationDuringUpdate(string installDir)
+        {
+            string exePath = Path.Combine(installDir, ExeFileName);
+            try
+            {
+                bool hadLegacyUninstall = false;
+                using (RegistryKey legacy = Registry.CurrentUser.OpenSubKey(LegacyUninstallRegKey, false))
+                {
+                    if (legacy != null) hadLegacyUninstall = true;
+                }
+
+                bool hasNewUninstall = false;
+                using (RegistryKey cur = Registry.CurrentUser.OpenSubKey(UninstallRegKey, false))
+                {
+                    if (cur != null) hasNewUninstall = true;
+                }
+
+                bool startupEnabled = false;
+                using (RegistryKey runKey = Registry.CurrentUser.OpenSubKey(RunRegKey, true))
+                {
+                    if (runKey != null)
+                    {
+                        if (runKey.GetValue(LegacyRunValueName) != null)
+                        {
+                            startupEnabled = true;
+                            runKey.DeleteValue(LegacyRunValueName, false);
+                        }
+                        if (runKey.GetValue(RunValueName) != null)
+                        {
+                            startupEnabled = true;
+                        }
+                        if (startupEnabled)
+                        {
+                            runKey.SetValue(RunValueName, "\"" + exePath + "\"");
+                        }
+                    }
+                }
+
+                if (hadLegacyUninstall || hasNewUninstall)
+                {
+                    RegisterInstallMetadata(installDir, startupEnabled);
+                }
+
+                string startMenuDir = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+                string desktopDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+
+                string oldStartLink = Path.Combine(startMenuDir, LegacyDisplayName + ".lnk");
+                if (File.Exists(oldStartLink))
+                {
+                    File.Delete(oldStartLink);
+                    CreateShortcut(Path.Combine(startMenuDir, AppDisplayName + ".lnk"), exePath, installDir, AppDisplayName);
+                }
+
+                string oldDeskLink = Path.Combine(desktopDir, LegacyDisplayName + ".lnk");
+                if (File.Exists(oldDeskLink))
+                {
+                    File.Delete(oldDeskLink);
+                    CreateShortcut(Path.Combine(desktopDir, AppDisplayName + ".lnk"), exePath, installDir, AppDisplayName);
+                }
+            }
+            catch { }
+        }
+
+        internal static void DeleteKnownShortcuts()
         {
             try
             {
-                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(UninstallRegKey, true))
+                string[] dirs =
                 {
-                    if (key != null)
+                    Environment.GetFolderPath(Environment.SpecialFolder.Programs),
+                    Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
+                };
+                string[] names = { AppDisplayName + ".lnk", LegacyDisplayName + ".lnk" };
+                foreach (string d in dirs)
+                {
+                    foreach (string n in names)
                     {
-                        key.SetValue("DisplayVersion", GetSetupVersion());
+                        string p = Path.Combine(d, n);
+                        if (File.Exists(p)) File.Delete(p);
                     }
                 }
             }
@@ -492,7 +597,7 @@ namespace TehranWidgetSetup
 
         public SetupForm(string defaultInstallDir)
         {
-            Text = "Tehran Clock & Weather Setup";
+            Text = "IranClock&DesktopWidget Setup";
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(470, 405);
@@ -529,7 +634,7 @@ namespace TehranWidgetSetup
 
             var titleLbl = new Label
             {
-                Text = "Tehran Clock & Weather",
+                Text = "IranClock&DesktopWidget",
                 UseMnemonic = false,
                 Font = new Font("Segoe UI Semibold", 15f),
                 ForeColor = Color.White,
@@ -591,7 +696,7 @@ namespace TehranWidgetSetup
             _chkStartMenu = CreateOptionCheck("Create Start Menu shortcut", 156, true);
             _chkDesktop = CreateOptionCheck("Create Desktop shortcut", 184, false);
             _chkStartup = CreateOptionCheck("Start automatically with Windows (Auto-Boot)", 212, true);
-            _chkLaunch = CreateOptionCheck("Launch Tehran Clock & Weather after install", 240, true);
+            _chkLaunch = CreateOptionCheck("Launch IranClock&DesktopWidget after install", 240, true);
             Controls.Add(_chkStartMenu);
             Controls.Add(_chkDesktop);
             Controls.Add(_chkStartup);
@@ -734,10 +839,10 @@ namespace TehranWidgetSetup
             using (var dlg = new FolderBrowserDialog())
             {
                 dlg.SelectedPath = _pathBox.Text;
-                dlg.Description = "Select folder to install Tehran Clock & Weather Widget";
+                dlg.Description = "Select folder to install IranClock&DesktopWidget";
                 if (dlg.ShowDialog(this) == DialogResult.OK)
                 {
-                    _pathBox.Text = Path.Combine(dlg.SelectedPath, "TehranDesktopWidget");
+                    _pathBox.Text = Path.Combine(dlg.SelectedPath, "IranClockDesktopWidget");
                 }
             }
         }
@@ -761,28 +866,30 @@ namespace TehranWidgetSetup
                 _progressBar.Value = 55;
                 Application.DoEvents();
                 Program.ExtractEmbeddedPayload(targetDir);
+                Program.CleanupLegacyBinaries(targetDir);
                 Program.CopySelfAsUninstaller(targetDir);
 
                 _statusLabel.Text = "Registering shortcuts and Windows uninstall entry...";
                 _progressBar.Value = 82;
                 Application.DoEvents();
+                Program.DeleteKnownShortcuts();
                 Program.RegisterInstallMetadata(targetDir, _chkStartup.Checked);
 
-                string exePath = Path.Combine(targetDir, "TehranWidget.exe");
+                string exePath = Path.Combine(targetDir, "IranClockDesktopWidget.exe");
                 if (_chkStartMenu.Checked)
                 {
                     string startLink = Path.Combine(
                         Environment.GetFolderPath(Environment.SpecialFolder.Programs),
-                        "Tehran Clock & Weather Widget.lnk");
-                    Program.CreateShortcut(startLink, exePath, targetDir, "Tehran Clock, Shamsi Date & Weather");
+                        "IranClock&DesktopWidget.lnk");
+                    Program.CreateShortcut(startLink, exePath, targetDir, "IranClock&DesktopWidget");
                 }
 
                 if (_chkDesktop.Checked)
                 {
                     string deskLink = Path.Combine(
                         Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
-                        "Tehran Clock & Weather Widget.lnk");
-                    Program.CreateShortcut(deskLink, exePath, targetDir, "Tehran Clock, Shamsi Date & Weather");
+                        "IranClock&DesktopWidget.lnk");
+                    Program.CreateShortcut(deskLink, exePath, targetDir, "IranClock&DesktopWidget");
                 }
 
                 _progressBar.Value = 100;

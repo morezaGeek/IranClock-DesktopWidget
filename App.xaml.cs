@@ -44,7 +44,7 @@ namespace TehranWidget
                 return;
             }
 
-            _singleInstanceMutex = new Mutex(initiallyOwned: true, "TehranDesktopWidget_SingleInstance_Mutex", out bool createdNew);
+            _singleInstanceMutex = new Mutex(initiallyOwned: true, "IranClockDesktopWidget_SingleInstance_Mutex", out bool createdNew);
             if (!createdNew)
             {
                 Shutdown(0);
