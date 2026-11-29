@@ -1,6 +1,33 @@
 # IranClock&DesktopWidget
 
-A lightweight, native Windows 11 desktop widget & taskbar clock displaying live **Tehran Time (`IRST · UTC+3:30`)**, **Jalali (Shamsi) Date** in crisp English typography, and **Current + 5-Day Weather Forecast** — with a built-in Windows Installer and automatic GitHub self-updater.
+[![Release](https://img.shields.io/github/v/release/morezaGeek/IranClock-DesktopWidget?style=flat-square&color=38BDF8)](https://github.com/morezaGeek/IranClock-DesktopWidget/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0EA5E9?style=flat-square)](https://github.com/morezaGeek/IranClock-DesktopWidget)
+[![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square)](https://dotnet.microsoft.com/download/dotnet/10.0)
+[![License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
+
+A lightweight, native Windows 11 desktop widget & taskbar clock displaying live **Tehran Time (`IRST · UTC+3:30`)**, **Jalali (Shamsi) Date** in crisp English typography, and **Current + 5-Day Weather Forecast** — complete with a single-file Windows Installer and automatic GitHub self-updater.
+
+<p align="center">
+  <img src="docs/screenshots/desktop-overview.png" alt="IranClock&DesktopWidget on Windows 11 Desktop and 2-Line Taskbar Clock" width="90%" />
+</p>
+
+---
+
+## Visual Tour
+
+### Theme Studio (8 Curated Themes + Live Opacity & Accent Colors)
+
+| Obsidian Glass | Amethyst | Frosted Light |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/theme-obsidian.png" alt="Obsidian Theme" width="260" /> | <img src="docs/screenshots/theme-amethyst.png" alt="Amethyst Theme" width="260" /> | <img src="docs/screenshots/theme-frosted-light.png" alt="Frosted Light Theme" width="260" /> |
+
+### Compact Mode, Settings & Built-in Auto-Updater
+
+| Compact Mode (`Show Weather` Toggle) | Movable Settings & Theme Studio | Auto-Update Banner & Installer |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/widget-compact.png" alt="Compact Clock Widget" width="260" /> | <img src="docs/screenshots/settings-studio.png" alt="Settings & Theme Studio" width="260" /> | <img src="docs/screenshots/auto-update-banner.png" alt="Update Available Banner" width="240" /><br/><img src="docs/screenshots/installer.png" alt="Windows Installer" width="240" /> |
+
+---
 
 ## Highlights
 
