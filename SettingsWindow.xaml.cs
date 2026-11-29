@@ -124,7 +124,7 @@ namespace TehranWidget
             }
             else
             {
-                UpdateStatusText.Text = $"Up to date · github.com/{UpdateService.RepoOwner}/{UpdateService.RepoName}";
+                UpdateStatusText.Text = "Up to date · Auto-updates enabled";
                 UpdateStatusText.Foreground = new SolidColorBrush(Color.FromRgb(126, 147, 179));
                 InstallUpdateButton.Visibility = Visibility.Collapsed;
             }

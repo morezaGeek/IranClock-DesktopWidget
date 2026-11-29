@@ -677,10 +677,10 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock x:Name="VersionLabelText" Text="Tehran Clock &amp; Weather v1.0.0" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
-                                        <TextBlock x:Name="UpdateStatusText" Text="Up to date · github.com/morezaGeek/TehranDesktopWidget" FontSize="10.5" Foreground="#7E93B3" />
+                                        <TextBlock x:Name="VersionLabelText" Text="Tehran Clock &amp; Weather v1.0.2" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
+                                        <TextBlock x:Name="UpdateStatusText" Text="Up to date · Auto-updates enabled" FontSize="10.5" Foreground="#7E93B3" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <Button Content="GitHub" Style="{StaticResource PillButtonStyle}" Padding="9,4" VerticalAlignment="Center" Click="GitHubLinkButton_Click" />
+                                    <Button Grid.Column="1" Content="GitHub" Style="{StaticResource PillButtonStyle}" Padding="10,5" Margin="10,0,0,0" VerticalAlignment="Center" Click="GitHubLinkButton_Click" />
                                 </Grid>
 
                                 <StackPanel Orientation="Horizontal">

@@ -114,6 +114,8 @@ namespace TehranWidget
                 };
                 settingsWin.Show();
                 await FlushLayoutAsync();
+                settingsWin.SettingsScrollViewer.ScrollToBottom();
+                await FlushLayoutAsync();
                 RenderElementToPng(settingsWin.SettingsRootGrid, settingsPngPath, 168.0);
                 settingsWin.Close();
 
