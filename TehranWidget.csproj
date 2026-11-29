@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>TehranWidget</AssemblyName>
+    <RootNamespace>TehranWidget</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <AssemblyTitle>Tehran Clock &amp; Weather Widget</AssemblyTitle>
+    <Product>Tehran Clock &amp; Weather Widget</Product>
+    <Description>Lightweight Windows 11 Desktop Widget for Tehran Time, Jalali Date &amp; Weather</Description>
+    <Company>TehranWidget</Company>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Installer\**\*.cs" />
+    <None Remove="Installer\**\*.cs" />
+    <None Include="Installer\SetupApp.cs" />
+  </ItemGroup>
+</Project>

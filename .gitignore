@@ -1,0 +1,11 @@
+bin/
+obj/
+dist/
+dist_v2/
+dist_v3/
+release/
+Installer/Resources/payload.zip
+.vs/
+*.user
+*.log
+*.pdb

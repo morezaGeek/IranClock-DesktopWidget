@@ -1,0 +1,384 @@
+using System;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using TehranWidget.Services;
+
+namespace TehranWidget
+{
+    public partial class TrayClockBarWindow : Window
+    {
+        private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+        private const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
+        private const uint WINEVENT_OUTOFCONTEXT = 0x0000;
+        private const uint SWP_NOSIZE = 0x0001;
+        private const uint SWP_NOMOVE = 0x0002;
+        private const uint SWP_NOACTIVATE = 0x0010;
+        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+
+        private readonly TehranClockService _clockService;
+        private readonly IntPtr _mainWindowHwnd;
+        private readonly bool _previewMode;
+        private readonly DispatcherTimer _trayTrackTimer;
+
+        private IntPtr _hwnd;
+        private IntPtr _fgHook;
+        private IntPtr _trayLocHook;
+        private WinEventDelegate? _fgDelegate;
+        private WinEventDelegate? _trayLocDelegate;
+
+        private string _placementMode = "OverClock";
+        private int _offsetX;
+        private bool _isHiddenForFullscreen;
+        private bool _isHovered;
+
+        private Color _overClockBgColor = Color.FromRgb(22, 29, 42);
+        private bool _isLightTaskbar;
+
+        private int _lastTrayLeftPx = int.MinValue;
+        private int _lastTrayTopPx = int.MinValue;
+        private int _lastTaskbarRightPx = int.MinValue;
+
+        public event Action? ShowMainWidgetRequested;
+        public event Action? OpenSettingsRequested;
+        public event Action? HideTrayClockBarRequested;
+        public event Action? ExitRequested;
+
+        public TrayClockBarWindow(TehranClockService clockService, IntPtr mainWindowHwnd, bool previewMode = false)
+        {
+            InitializeComponent();
+            _clockService = clockService;
+            _mainWindowHwnd = mainWindowHwnd;
+            _previewMode = previewMode;
+
+            // Lightweight integer-only guard timer active ONLY in LeftOfTray mode
+            _trayTrackTimer = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromMilliseconds(1200)
+            };
+            _trayTrackTimer.Tick += (_, _) => SyncPositionIfTrayRectChanged();
+
+            SourceInitialized += OnSourceInitialized;
+            Closed += OnClosed;
+        }
+
+        private void OnSourceInitialized(object? sender, EventArgs e)
+        {
+            _hwnd = new WindowInteropHelper(this).Handle;
+            DesktopWindowHelper.ApplyToolWindowNoActivateStyle(_hwnd);
+            ApplyPlacementStyle(_placementMode);
+            RepositionOnTaskbar();
+
+            if (!_previewMode)
+            {
+                _fgDelegate = OnForegroundChanged;
+                _fgHook = SetWinEventHook(
+                    EVENT_SYSTEM_FOREGROUND,
+                    EVENT_SYSTEM_FOREGROUND,
+                    IntPtr.Zero,
+                    _fgDelegate,
+                    0,
+                    0,
+                    WINEVENT_OUTOFCONTEXT);
+
+                if (_placementMode == "LeftOfTray")
+                {
+                    StartLeftOfTrayTracking();
+                }
+
+                SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
+            }
+        }
+
+        public void ApplyPlacementMode(string placementMode, int offsetX)
+        {
+            _placementMode = string.IsNullOrWhiteSpace(placementMode) ? "OverClock" : placementMode;
+            _offsetX = offsetX;
+            ApplyPlacementStyle(_placementMode);
+
+            if (!_previewMode && IsLoaded)
+            {
+                if (_placementMode == "LeftOfTray")
+                {
+                    StartLeftOfTrayTracking();
+                }
+                else
+                {
+                    StopLeftOfTrayTracking();
+                }
+            }
+
+            RepositionOnTaskbar();
+        }
+
+        public void UpdateDisplay(DateTime tehranNow, bool use24Hour, string dateFormat, string placementMode, int offsetX)
+        {
+            bool modeChanged = !string.Equals(_placementMode, placementMode, StringComparison.OrdinalIgnoreCase);
+            _placementMode = string.IsNullOrWhiteSpace(placementMode) ? "OverClock" : placementMode;
+            _offsetX = offsetX;
+
+            string timeText = use24Hour
+                ? tehranNow.ToString("HH:mm", CultureInfo.InvariantCulture)
+                : tehranNow.ToString("h:mm tt", CultureInfo.InvariantCulture);
+
+            string dateText = dateFormat == "ShortName"
+                ? _clockService.FormatShortNameJalali(tehranNow)
+                : _clockService.FormatCompactNumericJalali(tehranNow);
+
+            bool sizeChanged = TrayTimeText.Text.Length != timeText.Length || TrayDateText.Text.Length != dateText.Length;
+            TrayTimeText.Text = timeText;
+            TrayDateText.Text = dateText;
+            TrayPillBorder.ToolTip = $"Tehran Time · {_clockService.FormatFullJalali(tehranNow)}\n{_clockService.FormatGregorian(tehranNow)} · Click: Calendar & Notifications · Right-click: Menu";
+
+            if (modeChanged)
+            {
+                ApplyPlacementMode(_placementMode, _offsetX);
+                return;
+            }
+
+            if (sizeChanged && IsLoaded)
+            {
+                UpdateLayout();
+                RepositionOnTaskbar();
+            }
+        }
+
+        public void UpdateOffset(int offsetX)
+        {
+            _offsetX = offsetX;
+            RepositionOnTaskbar();
+        }
+
+        private void ApplyPlacementStyle(string placementMode)
+        {
+            _overClockBgColor = TaskbarGeometryHelper.SampleTaskbarBackgroundColor(out _isLightTaskbar);
+            UpdateBackgroundBrush();
+
+            if (_isLightTaskbar)
+            {
+                TrayTimeText.Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42));
+                TrayDateText.Foreground = new SolidColorBrush(Color.FromRgb(51, 65, 85));
+            }
+            else
+            {
+                TrayTimeText.Foreground = Brushes.White;
+                TrayDateText.Foreground = new SolidColorBrush(Color.FromRgb(220, 232, 250));
+            }
+        }
+
+        private void UpdateBackgroundBrush()
+        {
+            if (string.Equals(_placementMode, "OverClock", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_isHovered)
+                {
+                    TrayPillBorder.Background = _isLightTaskbar
+                        ? new SolidColorBrush(Color.FromRgb(220, 228, 238))
+                        : new SolidColorBrush(Color.FromRgb(
+                            (byte)Math.Min(255, _overClockBgColor.R + 18),
+                            (byte)Math.Min(255, _overClockBgColor.G + 18),
+                            (byte)Math.Min(255, _overClockBgColor.B + 22)));
+                }
+                else
+                {
+                    TrayPillBorder.Background = new SolidColorBrush(_overClockBgColor);
+                }
+            }
+            else
+            {
+                TrayPillBorder.Background = _isHovered
+                    ? new SolidColorBrush(_isLightTaskbar ? Color.FromArgb(30, 0, 0, 0) : Color.FromArgb(32, 255, 255, 255))
+                    : new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
+            }
+        }
+
+        public void RepositionOnTaskbar()
+        {
+            if (_previewMode) return;
+
+            double dpiX = 1.0;
+            double dpiY = 1.0;
+            PresentationSource? src = PresentationSource.FromVisual(this);
+            if (src?.CompositionTarget != null)
+            {
+                dpiX = src.CompositionTarget.TransformToDevice.M11;
+                dpiY = src.CompositionTarget.TransformToDevice.M22;
+            }
+
+            if (TaskbarGeometryHelper.TryGetTrayNotifyRect(out var tbRect, out var tnRect))
+            {
+                _lastTrayLeftPx = tnRect.Left;
+                _lastTrayTopPx = tnRect.Top;
+                _lastTaskbarRightPx = tbRect.Right;
+            }
+
+            double w = ActualWidth > 10 ? ActualWidth : MinWidth;
+            double h = ActualHeight > 10 ? ActualHeight : Height;
+            (double leftDip, double topDip) = TaskbarGeometryHelper.CalculateTrayClockPosition(
+                _placementMode, w, h, dpiX, dpiY, _offsetX);
+            Left = leftDip;
+            Top = topDip;
+
+            if (_hwnd != IntPtr.Zero && !_isHiddenForFullscreen)
+            {
+                SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+        }
+
+        private void SyncPositionIfTrayRectChanged()
+        {
+            if (_previewMode || _placementMode != "LeftOfTray") return;
+
+            if (TaskbarGeometryHelper.TryGetTrayNotifyRect(out var tbRect, out var tnRect))
+            {
+                if (tnRect.Left != _lastTrayLeftPx ||
+                    tnRect.Top != _lastTrayTopPx ||
+                    tbRect.Right != _lastTaskbarRightPx)
+                {
+                    RepositionOnTaskbar();
+                }
+            }
+        }
+
+        private void StartLeftOfTrayTracking()
+        {
+            if (_trayLocHook == IntPtr.Zero &&
+                TaskbarGeometryHelper.TryGetTrayHandles(out _, out _, out uint trayThreadId, out uint explorerPid) &&
+                explorerPid != 0 && trayThreadId != 0)
+            {
+                _trayLocDelegate ??= OnTrayLocationChanged;
+                _trayLocHook = SetWinEventHook(
+                    EVENT_OBJECT_LOCATIONCHANGE,
+                    EVENT_OBJECT_LOCATIONCHANGE,
+                    IntPtr.Zero,
+                    _trayLocDelegate,
+                    explorerPid,
+                    trayThreadId,
+                    WINEVENT_OUTOFCONTEXT);
+            }
+
+            if (!_trayTrackTimer.IsEnabled)
+            {
+                _trayTrackTimer.Start();
+            }
+        }
+
+        private void StopLeftOfTrayTracking()
+        {
+            _trayTrackTimer.Stop();
+            if (_trayLocHook != IntPtr.Zero)
+            {
+                UnhookWinEvent(_trayLocHook);
+                _trayLocHook = IntPtr.Zero;
+            }
+        }
+
+        private void OnTrayLocationChanged(
+            IntPtr hWinEventHook, uint eventType, IntPtr hwnd,
+            int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
+        {
+            if (idObject == 0 && _placementMode == "LeftOfTray")
+            {
+                SyncPositionIfTrayRectChanged();
+            }
+        }
+
+        private void SystemEvents_DisplaySettingsChanged(object? sender, EventArgs e)
+        {
+            Dispatcher.BeginInvoke(RepositionOnTaskbar);
+        }
+
+        private void OnForegroundChanged(
+            IntPtr hWinEventHook, uint eventType, IntPtr hwnd,
+            int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
+        {
+            if (_hwnd == IntPtr.Zero) return;
+
+            bool fullscreen = TaskbarGeometryHelper.IsFullscreenAppActive(_mainWindowHwnd, _hwnd);
+            if (fullscreen && !_isHiddenForFullscreen)
+            {
+                _isHiddenForFullscreen = true;
+                Hide();
+            }
+            else if (!fullscreen && _isHiddenForFullscreen)
+            {
+                _isHiddenForFullscreen = false;
+                Show();
+                RepositionOnTaskbar();
+            }
+            else if (!fullscreen)
+            {
+                if (_placementMode == "LeftOfTray")
+                {
+                    SyncPositionIfTrayRectChanged();
+                }
+                SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+        }
+
+        private void TrayPill_MouseEnter(object sender, MouseEventArgs e)
+        {
+            _isHovered = true;
+            UpdateBackgroundBrush();
+        }
+
+        private void TrayPill_MouseLeave(object sender, MouseEventArgs e)
+        {
+            _isHovered = false;
+            UpdateBackgroundBrush();
+        }
+
+        private void TrayPill_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton == MouseButton.Middle)
+            {
+                ShowMainWidgetRequested?.Invoke();
+            }
+        }
+
+        private void TrayPill_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            WindowsShellHelper.ToggleNotificationCenterAndCalendar();
+        }
+
+        private void MenuCalendarNotifications_Click(object sender, RoutedEventArgs e) => WindowsShellHelper.ToggleNotificationCenterAndCalendar();
+        private void MenuShowWidget_Click(object sender, RoutedEventArgs e) => ShowMainWidgetRequested?.Invoke();
+        private void MenuSettings_Click(object sender, RoutedEventArgs e) => OpenSettingsRequested?.Invoke();
+        private void MenuHideBar_Click(object sender, RoutedEventArgs e) => HideTrayClockBarRequested?.Invoke();
+        private void MenuExit_Click(object sender, RoutedEventArgs e) => ExitRequested?.Invoke();
+
+        private void OnClosed(object? sender, EventArgs e)
+        {
+            StopLeftOfTrayTracking();
+            if (_fgHook != IntPtr.Zero)
+            {
+                UnhookWinEvent(_fgHook);
+                _fgHook = IntPtr.Zero;
+            }
+            if (!_previewMode)
+            {
+                SystemEvents.DisplaySettingsChanged -= SystemEvents_DisplaySettingsChanged;
+            }
+        }
+
+        private delegate void WinEventDelegate(
+            IntPtr hWinEventHook, uint eventType, IntPtr hwnd,
+            int idObject, int idChild, uint dwEventThread, uint dwmsEventTime);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SetWinEventHook(
+            uint eventMin, uint eventMax, IntPtr hmodWinEventProc, WinEventDelegate lpfnWinEventProc,
+            uint idProcess, uint idThread, uint dwFlags);
+
+        [DllImport("user32.dll")]
+        private static extern bool UnhookWinEvent(IntPtr hWinEventHook);
+    }
+}

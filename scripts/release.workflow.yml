@@ -1,0 +1,66 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Resolve version and check existing release
+        id: meta
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ver = (Get-Content VERSION -Raw).Trim().TrimStart('v','V')
+          $tag = "v$ver"
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            echo "exists=true" >> $env:GITHUB_OUTPUT
+            Write-Host "Release $tag already exists. Skipping release creation."
+          } else {
+            echo "exists=false" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Build release installer and portable package
+        if: steps.meta.outputs.exists == 'false'
+        shell: pwsh
+        run: |
+          .\scripts\build-release.ps1 -VersionOverride "${{ steps.meta.outputs.version }}"
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.exists == 'false'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $dir = "release/v$ver"
+          gh release create $tag `
+            "$dir/TehranWidgetSetup.exe" `
+            "$dir/TehranWidgetSetup-v$ver.exe" `
+            "$dir/TehranWidget-Portable-v$ver.zip" `
+            "$dir/SHA256SUMS.txt" `
+            --title "Tehran Clock & Weather $tag" `
+            --generate-notes

@@ -1,0 +1,708 @@
+<Window x:Class="TehranWidget.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Widget Settings"
+        Width="456"
+        SizeToContent="Height"
+        MaxHeight="880"
+        AllowsTransparency="True"
+        WindowStyle="None"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        FontFamily="Segoe UI Variable Text, Segoe UI, Roboto"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType">
+
+    <Window.Resources>
+        <!-- ToggleSwitch CheckBox Style -->
+        <Style x:Key="GlassToggleStyle" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Track"
+                                Width="38" Height="21"
+                                CornerRadius="10.5"
+                                Background="#24FFFFFF"
+                                BorderBrush="#2EFFFFFF"
+                                BorderThickness="1">
+                            <Ellipse x:Name="Thumb"
+                                     Width="15" Height="15"
+                                     Fill="#CBD5E1"
+                                     HorizontalAlignment="Left"
+                                     Margin="2,0,2,0"
+                                     VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="#0EA5E9" />
+                                <Setter TargetName="Track" Property="BorderBrush" Value="#38BDF8" />
+                                <Setter TargetName="Thumb" Property="Fill" Value="#FFFFFF" />
+                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Track" Property="Opacity" Value="0.92" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Action Pill Button -->
+        <Style x:Key="PillButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#1CFFFFFF" />
+            <Setter Property="Foreground" Value="#E2E8F0" />
+            <Setter Property="BorderBrush" Value="#2CFFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#2EFFFFFF" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#3DFFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Dark Glass ComboBoxItem -->
+        <Style x:Key="DarkComboBoxItemStyle" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#E2E8F0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Margin="2,1" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2438BDF8" />
+                                <Setter Property="Foreground" Value="#7DD3FC" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Dark Glass ComboBox -->
+        <Style x:Key="DarkComboBoxStyle" TargetType="ComboBox">
+            <Setter Property="Foreground" Value="#F1F5F9" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource DarkComboBoxItemStyle}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="ToggleBtn"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Focusable="False"
+                                          ClickMode="Press"
+                                          Cursor="Hand">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="BtnBorder"
+                                                Background="#14FFFFFF"
+                                                BorderBrush="#26FFFFFF"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,6">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="16" />
+                                                </Grid.ColumnDefinitions>
+                                                <Path Grid.Column="1"
+                                                      Data="M 3,5 L 7,9 L 11,5"
+                                                      Stroke="#94A3B8"
+                                                      StrokeThickness="1.5"
+                                                      StrokeStartLineCap="Round"
+                                                      StrokeEndLineCap="Round"
+                                                      HorizontalAlignment="Right"
+                                                      VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="BtnBorder" Property="Background" Value="#1EFFFFFF" />
+                                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#3CFFFFFF" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              Margin="10,0,28,0"
+                                              VerticalAlignment="Center"
+                                              HorizontalAlignment="Left" />
+                            <Popup x:Name="PART_Popup"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   Placement="Bottom"
+                                   AllowsTransparency="True"
+                                   Focusable="False"
+                                   PopupAnimation="Slide">
+                                <Border Background="#F70B1324"
+                                        BorderBrush="#32FFFFFF"
+                                        BorderThickness="1"
+                                        CornerRadius="10"
+                                        Margin="0,4,0,0"
+                                        Padding="4"
+                                        MinWidth="{TemplateBinding ActualWidth}"
+                                        MaxHeight="220">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Custom Dark Slider -->
+        <Style x:Key="DarkSliderStyle" TargetType="Slider">
+            <Setter Property="Minimum" Value="45" />
+            <Setter Property="Maximum" Value="100" />
+            <Setter Property="IsSnapToTickEnabled" Value="True" />
+            <Setter Property="TickFrequency" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid VerticalAlignment="Center" Height="20">
+                            <Border Height="4" CornerRadius="2" Background="#24FFFFFF" VerticalAlignment="Center" />
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="4" CornerRadius="2" Background="#38BDF8" VerticalAlignment="Center" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Background="Transparent" Height="16" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse Width="14" Height="14" Fill="#FFFFFF" Stroke="#38BDF8" StrokeThickness="2" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Section Card Style -->
+        <Style x:Key="SectionCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="#10FFFFFF" />
+            <Setter Property="BorderBrush" Value="#1CFFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="13,10" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+
+        <!-- Sleek Minimal Dark ScrollBar -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="6" />
+            <Setter Property="MinWidth" Value="6" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border CornerRadius="3" Background="#34FFFFFF" Margin="1,2" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="SettingsRootGrid" Background="Transparent">
+        <Border Margin="18" CornerRadius="22" Background="#000000">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="22" ShadowDepth="6" Direction="270" Opacity="0.62" Color="#000000" />
+            </Border.Effect>
+        </Border>
+
+        <Border Margin="18"
+                CornerRadius="22"
+                BorderThickness="1"
+                BorderBrush="#30FFFFFF"
+                MouseLeftButtonDown="WindowCard_MouseLeftButtonDown">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0.1,1">
+                    <GradientStop Color="#EA0D1528" Offset="0" />
+                    <GradientStop Color="#F4070B16" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+
+            <Grid Margin="18,10,18,15">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Centered Drag Handle Pill -->
+                <Border Grid.Row="0"
+                        Width="44" Height="4"
+                        CornerRadius="2"
+                        Background="#3CFFFFFF"
+                        HorizontalAlignment="Center"
+                        Margin="0,0,0,8"
+                        Cursor="SizeAll" />
+
+                <!-- Header -->
+                <Grid Grid.Row="1" Background="Transparent" Margin="0,0,0,10" Cursor="SizeAll">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Widget Settings" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                        <TextBlock Text="Theme studio, city weather, tray clock &amp; startup" FontSize="11" Foreground="#7E93B3" Margin="0,1,0,0" />
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Content="Done"
+                            Style="{StaticResource PillButtonStyle}"
+                            Click="CloseButton_Click"
+                            VerticalAlignment="Center" />
+                </Grid>
+
+                <ScrollViewer x:Name="SettingsScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto" MaxHeight="720" Padding="0,0,4,0">
+                    <StackPanel>
+                        <!-- 1. Widget Theme Studio -->
+                        <Border Style="{StaticResource SectionCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="WIDGET THEME STUDIO" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC" Margin="0,0,0,8" />
+
+                                <!-- 4x2 Theme Swatch Grid -->
+                                <ItemsControl x:Name="ThemeSwatchesList">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="4" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Margin="3" Cursor="Hand" FocusVisualStyle="{x:Null}" Click="ThemeSwatch_Click">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="CardBorder"
+                                                                CornerRadius="10"
+                                                                BorderThickness="1.5"
+                                                                BorderBrush="{Binding BorderColor}"
+                                                                Padding="6,6">
+                                                            <Border.Background>
+                                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0.2,1">
+                                                                    <GradientStop Color="{Binding SwatchTopHex}" Offset="0" />
+                                                                    <GradientStop Color="{Binding SwatchBottomHex}" Offset="1" />
+                                                                </LinearGradientBrush>
+                                                            </Border.Background>
+                                                            <StackPanel>
+                                                                <Grid Margin="0,0,0,6">
+                                                                    <Border Height="4" Width="22" HorizontalAlignment="Left" CornerRadius="2" Background="{Binding AccentHex}" />
+                                                                    <Ellipse Width="6" Height="6" HorizontalAlignment="Right" Fill="{Binding AccentHex}" Visibility="{Binding SelectedVisibility}" />
+                                                                </Grid>
+                                                                <TextBlock Text="{Binding DisplayName}"
+                                                                           FontSize="10.5"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="{Binding TitleColor}"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- Glass Opacity -->
+                                <Grid Margin="0,8,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="95" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="38" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Glass Opacity" FontSize="11.5" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                                    <Slider x:Name="OpacitySlider" Grid.Column="1" Style="{StaticResource DarkSliderStyle}" ValueChanged="OpacitySlider_ValueChanged" />
+                                    <TextBlock x:Name="OpacityValueText" Grid.Column="2" Text="88%" FontSize="11" FontWeight="SemiBold" Foreground="#7DD3FC" TextAlignment="Right" VerticalAlignment="Center" />
+                                </Grid>
+
+                                <!-- Accent Color Chips -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="95" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Accent Color" FontSize="11.5" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                                    <ItemsControl x:Name="AccentChipsList" Grid.Column="1">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Margin="0,0,6,0" Cursor="Hand" FocusVisualStyle="{x:Null}" ToolTip="{Binding Label}" Click="AccentChip_Click">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border Width="22" Height="22" CornerRadius="11"
+                                                                    BorderThickness="2"
+                                                                    BorderBrush="{Binding RingBrush}"
+                                                                    Padding="2">
+                                                                <Grid>
+                                                                    <Ellipse Fill="{Binding SwatchHex}" />
+                                                                    <TextBlock Text="A"
+                                                                               Visibility="{Binding AutoLabelVisibility}"
+                                                                               FontSize="9.5" FontWeight="Bold" Foreground="#FFFFFF"
+                                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                </Grid>
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 2. System Tray (2-Line Time & Date) -->
+                        <Border Style="{StaticResource SectionCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="SYSTEM TRAY (2-LINE CLOCK &amp; DATE)" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC" Margin="0,0,0,8" />
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Add 2-Line Clock &amp; Date to System Tray" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
+                                        <TextBlock Text="Shows Tehran time &amp; Shamsi date on taskbar" FontSize="10.5" Foreground="#7E93B3" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="TrayClockBarToggle" Grid.Column="1" Style="{StaticResource GlassToggleStyle}"
+                                              VerticalAlignment="Center" Click="TrayClockBarToggle_Click" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="210" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Tray Placement" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="TrayPlacementComboBox" Grid.Column="1" Style="{StaticResource DarkComboBoxStyle}" SelectionChanged="TrayPlacementComboBox_SelectionChanged">
+                                        <ComboBoxItem Content="Next to Sound &amp; Network" Tag="OverClock" />
+                                        <ComboBoxItem Content="Left of Tray Icons (Auto-Follow)" Tag="LeftOfTray" />
+                                    </ComboBox>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="210" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Tray Date Format" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="TrayFormatComboBox" Grid.Column="1" Style="{StaticResource DarkComboBoxStyle}" SelectionChanged="TrayFormatComboBox_SelectionChanged">
+                                        <ComboBoxItem Content="Numeric (1405/09/08)" Tag="Numeric" />
+                                        <ComboBoxItem Content="Month Name (8 Azar 1405)" Tag="ShortName" />
+                                    </ComboBox>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Fine Horizontal Offset" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="◀" Style="{StaticResource PillButtonStyle}" Padding="8,3.5" Click="TrayOffsetLeft_Click" />
+                                        <TextBlock x:Name="TrayOffsetText" Text="0 px" Width="44" TextAlignment="Center" FontSize="11.5" Foreground="#E2E8F0" VerticalAlignment="Center" />
+                                        <Button Content="▶" Style="{StaticResource PillButtonStyle}" Padding="8,3.5" Click="TrayOffsetRight_Click" />
+                                        <Button Content="Reset" Style="{StaticResource PillButtonStyle}" Padding="8,3.5" Margin="5,0,0,0" Click="TrayOffsetReset_Click" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,7">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Show App Icon in System Tray" FontSize="12" Foreground="#E2E8F0" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="TrayIconToggle" Grid.Column="1" Style="{StaticResource GlassToggleStyle}" Click="TrayIconToggle_Click" />
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Hide Desktop Card (Tray Only)" FontSize="12" Foreground="#E2E8F0" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="HideDesktopToggle" Grid.Column="1" Style="{StaticResource GlassToggleStyle}" Click="HideDesktopToggle_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 3. Weather & City -->
+                        <Border Style="{StaticResource SectionCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="WEATHER &amp; CITY" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC" Margin="0,0,0,7" />
+
+                                <Grid Margin="0,0,0,7">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Show Weather Panel" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="ShowWeatherToggle" Grid.Column="1" Style="{StaticResource GlassToggleStyle}" Click="ShowWeatherToggle_Click" />
+                                </Grid>
+
+                                <ComboBox x:Name="CityComboBox"
+                                          Style="{StaticResource DarkComboBoxStyle}"
+                                          DisplayMemberPath="DisplayName"
+                                          SelectionChanged="CityComboBox_SelectionChanged" />
+
+                                <Grid Margin="0,7,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Background="#12FFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1" CornerRadius="8" Margin="0,0,6,0">
+                                        <Grid>
+                                            <TextBox x:Name="CitySearchBox"
+                                                     Background="Transparent"
+                                                     Foreground="#F1F5F9"
+                                                     CaretBrush="#38BDF8"
+                                                     BorderThickness="0"
+                                                     FontSize="12"
+                                                     Padding="9,5.5"
+                                                     KeyDown="CitySearchBox_KeyDown" />
+                                            <TextBlock Text="Search any city worldwide..."
+                                                       IsHitTestVisible="False"
+                                                       Foreground="#647A9B"
+                                                       FontSize="11.5"
+                                                       Margin="10,5.5,8,5.5">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Text, ElementName=CitySearchBox}" Value="">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                    </Border>
+                                    <Button x:Name="SearchCityButton" Grid.Column="1" Content="Search" Style="{StaticResource PillButtonStyle}" Click="SearchCityButton_Click" />
+                                </Grid>
+
+                                <ItemsControl x:Name="SearchResultsList" Margin="0,6,0,0" Visibility="Collapsed">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Background="#1438BDF8" BorderBrush="#2E38BDF8" BorderThickness="1" Margin="0,2" Padding="8,5" Cursor="Hand" Click="SearchResultItem_Click">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="Rb" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="{Binding DisplayName}" FontSize="11.5" Foreground="#F1F5F9" />
+                                                                <TextBlock Grid.Column="1" Text="{Binding CoordinatesLabel}" FontSize="10" Foreground="#7DD3FC" Margin="8,0,0,0" />
+                                                            </Grid>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Rb" Property="Background" Value="#2C38BDF8" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock x:Name="ActiveCityBadge" Text="Active: Tehran, Iran (35.69°, 51.39°)" FontSize="10.5" Foreground="#7DD3FC" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 4. Clock, Layer & Startup -->
+                        <Border Style="{StaticResource SectionCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="CLOCK, LAYER &amp; STARTUP" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC" Margin="0,0,0,8" />
+
+                                <Grid Margin="0,0,0,7">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="24-Hour Clock" FontSize="12" Foreground="#E2E8F0" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="Use24HourToggle" Grid.Column="1" Style="{StaticResource GlassToggleStyle}" Click="Use24HourToggle_Click" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Show Seconds" FontSize="12" Foreground="#E2E8F0" />
+                                        <TextBlock Text="Off = near-0% CPU (updates once/min)" FontSize="10.5" Foreground="#34D399" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="ShowSecondsToggle" Grid.Column="1" Style="{StaticResource GlassToggleStyle}" VerticalAlignment="Center" Click="ShowSecondsToggle_Click" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,7">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="170" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Window Layer" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="LayerComboBox" Grid.Column="1" Style="{StaticResource DarkComboBoxStyle}" SelectionChanged="LayerComboBox_SelectionChanged">
+                                        <ComboBoxItem Content="Pin to Desktop" Tag="Desktop" />
+                                        <ComboBoxItem Content="Always on Top" Tag="Topmost" />
+                                        <ComboBoxItem Content="Normal Window" Tag="Normal" />
+                                    </ComboBox>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,7">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Lock Widget Position" FontSize="12" Foreground="#E2E8F0" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="LockPositionToggle" Grid.Column="1" Style="{StaticResource GlassToggleStyle}" Click="LockPositionToggle_Click" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,7">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Start Automatically with Windows" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="StartupToggle" Grid.Column="1" Style="{StaticResource GlassToggleStyle}" Click="StartupToggle_Click" />
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Show Button in Taskbar" FontSize="12" Foreground="#E2E8F0" />
+                                        <TextBlock Text="App is always visible in Task Manager → Apps" FontSize="10.5" Foreground="#7E93B3" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="TaskbarButtonToggle" Grid.Column="1" Style="{StaticResource GlassToggleStyle}" VerticalAlignment="Center" Click="TaskbarButtonToggle_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 5. About & GitHub Updates -->
+                        <Border Style="{StaticResource SectionCardStyle}" Margin="0">
+                            <StackPanel>
+                                <TextBlock Text="ABOUT &amp; UPDATES" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC" Margin="0,0,0,7" />
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock x:Name="VersionLabelText" Text="Tehran Clock &amp; Weather v1.0.0" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
+                                        <TextBlock x:Name="UpdateStatusText" Text="Up to date · github.com/morezaGeek/TehranDesktopWidget" FontSize="10.5" Foreground="#7E93B3" />
+                                    </StackPanel>
+                                    <Button Content="GitHub" Style="{StaticResource PillButtonStyle}" Padding="9,4" VerticalAlignment="Center" Click="GitHubLinkButton_Click" />
+                                </Grid>
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="CheckUpdatesButton"
+                                            Content="Check for Updates"
+                                            Style="{StaticResource PillButtonStyle}"
+                                            Click="CheckUpdatesButton_Click" />
+                                    <Button x:Name="InstallUpdateButton"
+                                            Content="Update Now"
+                                            Visibility="Collapsed"
+                                            Background="#2C10B981"
+                                            BorderBrush="#6634D399"
+                                            Foreground="#6EE7B7"
+                                            Style="{StaticResource PillButtonStyle}"
+                                            Margin="8,0,0,0"
+                                            Click="InstallUpdateButton_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

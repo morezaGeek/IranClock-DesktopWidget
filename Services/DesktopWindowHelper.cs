@@ -1,0 +1,670 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows;
+using System.Windows.Interop;
+using Microsoft.Win32;
+
+namespace TehranWidget.Services
+{
+    public static class DesktopWindowHelper
+    {
+        private const int GWL_EXSTYLE = -20;
+        private const int WS_EX_TOOLWINDOW = 0x00000080;
+        private const int WS_EX_APPWINDOW = 0x00040000;
+        private const int WS_EX_NOACTIVATE = 0x08000000;
+
+        public static void ApplyToolWindowNoActivateStyle(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return;
+            IntPtr exStylePtr = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+            long exStyle = exStylePtr.ToInt64();
+            exStyle |= WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+            exStyle &= ~((long)WS_EX_APPWINDOW);
+            SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(exStyle));
+        }
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
+        private static extern IntPtr GetWindowLongPtr64(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW", SetLastError = true)]
+        private static extern int GetWindowLong32(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+        private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
+        private static extern int SetWindowLong32(IntPtr hWnd, int nIndex, int dwNewLong);
+
+        private static IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex) =>
+            IntPtr.Size == 8 ? GetWindowLongPtr64(hWnd, nIndex) : new IntPtr(GetWindowLong32(hWnd, nIndex));
+
+        private static IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong) =>
+            IntPtr.Size == 8 ? SetWindowLongPtr64(hWnd, nIndex, dwNewLong) : new IntPtr(SetWindowLong32(hWnd, nIndex, dwNewLong.ToInt32()));
+    }
+
+    public static class TaskbarListHelper
+    {
+        [ComImport]
+        [Guid("56FDF342-FD6D-11d0-958A-006097C9A090")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface ITaskbarList
+        {
+            void HrInit();
+            void AddTab(IntPtr hwnd);
+            void DeleteTab(IntPtr hwnd);
+            void ActivateTab(IntPtr hwnd);
+            void SetActiveAlt(IntPtr hwnd);
+        }
+
+        [ComImport]
+        [Guid("56FDF344-FD6D-11d0-958A-006097C9A090")]
+        private class TaskbarList
+        {
+        }
+
+        public static void SetTaskbarTabVisibility(IntPtr hwnd, bool visible)
+        {
+            if (hwnd == IntPtr.Zero) return;
+            try
+            {
+                var taskbar = (ITaskbarList)new TaskbarList();
+                taskbar.HrInit();
+                if (visible)
+                {
+                    taskbar.AddTab(hwnd);
+                }
+                else
+                {
+                    taskbar.DeleteTab(hwnd);
+                }
+            }
+            catch
+            {
+                // Safe no-op in headless or isolated desktop environments.
+            }
+        }
+    }
+
+    public static class TaskbarGeometryHelper
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        public struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        public static bool TryGetTrayHandles(
+            out IntPtr taskbarHwnd, out IntPtr trayNotifyHwnd, out uint trayThreadId, out uint explorerPid)
+        {
+            taskbarHwnd = IntPtr.Zero;
+            trayNotifyHwnd = IntPtr.Zero;
+            trayThreadId = 0;
+            explorerPid = 0;
+
+            try
+            {
+                taskbarHwnd = FindWindow("Shell_TrayWnd", null);
+                if (taskbarHwnd == IntPtr.Zero) return false;
+
+                trayNotifyHwnd = FindWindowEx(taskbarHwnd, IntPtr.Zero, "TrayNotifyWnd", null);
+                IntPtr target = trayNotifyHwnd != IntPtr.Zero ? trayNotifyHwnd : taskbarHwnd;
+                trayThreadId = GetWindowThreadProcessId(target, out explorerPid);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool TryGetTrayNotifyRect(out RECT tbRect, out RECT tnRect)
+        {
+            tbRect = default;
+            tnRect = default;
+            try
+            {
+                IntPtr taskbarHwnd = FindWindow("Shell_TrayWnd", null);
+                if (taskbarHwnd == IntPtr.Zero || !GetWindowRect(taskbarHwnd, out tbRect)) return false;
+
+                IntPtr trayNotifyHwnd = FindWindowEx(taskbarHwnd, IntPtr.Zero, "TrayNotifyWnd", null);
+                if (trayNotifyHwnd != IntPtr.Zero && GetWindowRect(trayNotifyHwnd, out tnRect))
+                {
+                    return true;
+                }
+
+                tnRect = new RECT
+                {
+                    Left = tbRect.Right - 160,
+                    Top = tbRect.Top,
+                    Right = tbRect.Right,
+                    Bottom = tbRect.Bottom
+                };
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static (double LeftDip, double TopDip) CalculateTrayClockPosition(
+            string placementMode, double barWidthDip, double barHeightDip, double dpiScaleX, double dpiScaleY, int offsetX)
+        {
+            if (TryGetTrayNotifyRect(out RECT tbRect, out RECT tnRect))
+            {
+                double tbLeftDip = tbRect.Left / dpiScaleX;
+                double tbRightDip = tbRect.Right / dpiScaleX;
+                double taskbarTopDip = tbRect.Top / dpiScaleY;
+                double taskbarHeightDip = (tbRect.Bottom - tbRect.Top) / dpiScaleY;
+                double topDip = taskbarTopDip + Math.Max(0.0, (taskbarHeightDip - barHeightDip) / 2.0);
+
+                double leftDip;
+                if (string.Equals(placementMode, "LeftOfTray", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Left of TrayNotifyWnd (dynamically tracks open/closed tray icons)
+                    leftDip = (tnRect.Left / dpiScaleX) - barWidthDip - 6.0 + offsetX;
+                }
+                else
+                {
+                    // "OverClock": Right next to Sound & Network icons (covers native clock slot)
+                    leftDip = tbRightDip - barWidthDip - 6.0 + offsetX;
+                }
+
+                double minLeft = tbLeftDip + 4.0;
+                double maxLeft = tbRightDip - barWidthDip - 2.0;
+                if (maxLeft >= minLeft)
+                {
+                    leftDip = Math.Max(minLeft, Math.Min(maxLeft, leftDip));
+                }
+                return (leftDip, topDip);
+            }
+
+            Rect workArea = SystemParameters.WorkArea;
+            double fallbackLeft = string.Equals(placementMode, "LeftOfTray", StringComparison.OrdinalIgnoreCase)
+                ? workArea.Right - barWidthDip - 220.0 + offsetX
+                : workArea.Right - barWidthDip - 8.0 + offsetX;
+            double fallbackTop = workArea.Bottom + 3.0;
+            return (fallbackLeft, fallbackTop);
+        }
+
+        public static System.Windows.Media.Color SampleTaskbarBackgroundColor(out bool isLightTaskbar)
+        {
+            isLightTaskbar = false;
+            try
+            {
+                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(
+                    @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", writable: false);
+                if (key?.GetValue("SystemUsesLightTheme") is int lightVal && lightVal == 1)
+                {
+                    isLightTaskbar = true;
+                }
+            }
+            catch
+            {
+                // Default to dark taskbar.
+            }
+
+            try
+            {
+                IntPtr taskbarHwnd = FindWindow("Shell_TrayWnd", null);
+                if (taskbarHwnd != IntPtr.Zero && GetWindowRect(taskbarHwnd, out RECT tbRect))
+                {
+                    IntPtr hdc = GetDC(IntPtr.Zero);
+                    if (hdc != IntPtr.Zero)
+                    {
+                        try
+                        {
+                            uint pixel = GetPixel(hdc, tbRect.Right - 4, tbRect.Top + 4);
+                            if (pixel != 0xFFFFFFFF) // CLR_INVALID
+                            {
+                                byte r = (byte)(pixel & 0xFF);
+                                byte g = (byte)((pixel >> 8) & 0xFF);
+                                byte b = (byte)((pixel >> 16) & 0xFF);
+                                // Avoid pure black fallback artifact if occluded
+                                if (r + g + b > 12)
+                                {
+                                    return System.Windows.Media.Color.FromRgb(r, g, b);
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            ReleaseDC(IntPtr.Zero, hdc);
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // Fallback below.
+            }
+
+            return isLightTaskbar
+                ? System.Windows.Media.Color.FromRgb(237, 242, 247)
+                : System.Windows.Media.Color.FromRgb(22, 29, 42);
+        }
+
+        public static bool IsFullscreenAppActive(IntPtr ownMainHwnd, IntPtr ownBarHwnd)
+        {
+            try
+            {
+                IntPtr fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero || fg == ownMainHwnd || fg == ownBarHwnd) return false;
+
+                string cls = GetWindowClassName(fg);
+                if (cls == "Shell_TrayWnd" || cls == "WorkerW" || cls == "Progman") return false;
+
+                if (GetWindowRect(fg, out RECT r))
+                {
+                    int w = r.Right - r.Left;
+                    int h = r.Bottom - r.Top;
+                    int screenW = GetSystemMetrics(0); // SM_CXSCREEN
+                    int screenH = GetSystemMetrics(1); // SM_CYSCREEN
+                    return r.Left <= 0 && r.Top <= 0 && w >= screenW && h >= screenH;
+                }
+            }
+            catch
+            {
+                // Safe default.
+            }
+            return false;
+        }
+
+        public static string GetWindowClassName(IntPtr hwnd)
+        {
+            var sb = new StringBuilder(64);
+            GetClassName(hwnd, sb, sb.Capacity);
+            return sb.ToString();
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindow(string lpClassName, string? lpWindowName);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindowEx(IntPtr hwndParent, IntPtr hwndChildAfter, string lpszClass, string? lpszWindow);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int nIndex);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetDC(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+        [DllImport("gdi32.dll")]
+        private static extern uint GetPixel(IntPtr hdc, int nXPos, int nYPos);
+    }
+
+    public sealed class DesktopLayerManager : IDisposable
+    {
+        private const int WM_WINDOWPOSCHANGING = 0x0046;
+        private const uint SWP_NOSIZE = 0x0001;
+        private const uint SWP_NOMOVE = 0x0002;
+        private const uint SWP_NOZORDER = 0x0004;
+        private const uint SWP_NOACTIVATE = 0x0010;
+        private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+        private const uint WINEVENT_OUTOFCONTEXT = 0x0000;
+
+        private static readonly IntPtr HWND_TOP = IntPtr.Zero;
+        private static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
+        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+        private static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
+
+        private readonly Window _window;
+        private IntPtr _hwnd;
+        private HwndSource? _hwndSource;
+        private IntPtr _winEventHook;
+        private WinEventDelegate? _winEventDelegate;
+        private uint _taskbarCreatedMsg;
+
+        private string _layerMode = "Desktop";
+        private bool _showInTaskbarButton;
+        private bool _elevatedForShowDesktop;
+        private bool _contextMenuOpen;
+        private bool _deferBottomUntilFocusLost = true;
+
+        public DesktopLayerManager(Window window)
+        {
+            _window = window;
+            _taskbarCreatedMsg = RegisterWindowMessage("TaskbarCreated");
+        }
+
+        public void Attach(string initialLayerMode, bool showInTaskbarButton)
+        {
+            _layerMode = initialLayerMode;
+            _showInTaskbarButton = showInTaskbarButton;
+            _hwnd = new WindowInteropHelper(_window).Handle;
+            if (_hwnd == IntPtr.Zero) return;
+
+            TaskbarListHelper.SetTaskbarTabVisibility(_hwnd, _showInTaskbarButton);
+
+            _hwndSource = HwndSource.FromHwnd(_hwnd);
+            _hwndSource?.AddHook(WndProcHook);
+
+            ApplyLayerMode(_layerMode, forceImmediate: false);
+        }
+
+        public void ApplyTaskbarButtonVisibility(bool showInTaskbarButton)
+        {
+            _showInTaskbarButton = showInTaskbarButton;
+            TaskbarListHelper.SetTaskbarTabVisibility(_hwnd, showInTaskbarButton);
+        }
+
+        public void SetContextMenuOpen(bool isOpen)
+        {
+            _contextMenuOpen = isOpen;
+            if (!isOpen && _layerMode == "Desktop" && !_elevatedForShowDesktop && !_deferBottomUntilFocusLost)
+            {
+                SendToBottom();
+            }
+        }
+
+        public void ApplyLayerMode(string layerMode, bool forceImmediate = true)
+        {
+            _layerMode = layerMode;
+            if (_hwnd == IntPtr.Zero) return;
+
+            if (layerMode == "Desktop")
+            {
+                EnsureWinEventHook();
+                _window.Topmost = false;
+                SetWindowPos(_hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                if (forceImmediate && !_deferBottomUntilFocusLost && !_elevatedForShowDesktop && !_contextMenuOpen)
+                {
+                    SendToBottom();
+                }
+            }
+            else
+            {
+                // Low-CPU: unhook WinEventHook when not in Desktop layer mode.
+                RemoveWinEventHook();
+
+                if (layerMode == "Topmost")
+                {
+                    _window.Topmost = true;
+                    SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                }
+                else // "Normal"
+                {
+                    _window.Topmost = false;
+                    SetWindowPos(_hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                }
+            }
+        }
+
+        public void BringTemporarilyToFront()
+        {
+            if (_hwnd == IntPtr.Zero) return;
+            _deferBottomUntilFocusLost = true;
+            SetWindowPos(_hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+            _window.Activate();
+        }
+
+        private void EnsureWinEventHook()
+        {
+            if (_winEventHook != IntPtr.Zero) return;
+            _winEventDelegate ??= OnForegroundChanged;
+            _winEventHook = SetWinEventHook(
+                EVENT_SYSTEM_FOREGROUND,
+                EVENT_SYSTEM_FOREGROUND,
+                IntPtr.Zero,
+                _winEventDelegate,
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT);
+        }
+
+        private void RemoveWinEventHook()
+        {
+            if (_winEventHook == IntPtr.Zero) return;
+            UnhookWinEvent(_winEventHook);
+            _winEventHook = IntPtr.Zero;
+        }
+
+        private void SendToBottom()
+        {
+            if (_hwnd == IntPtr.Zero) return;
+            SetWindowPos(_hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+
+        private void OnForegroundChanged(
+            IntPtr hWinEventHook, uint eventType, IntPtr hwnd,
+            int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
+        {
+            if (_hwnd == IntPtr.Zero || _layerMode != "Desktop") return;
+            if (hwnd == IntPtr.Zero || hwnd == _hwnd) return;
+
+            _deferBottomUntilFocusLost = false;
+            string cls = TaskbarGeometryHelper.GetWindowClassName(hwnd);
+
+            if (cls == "WorkerW" || cls == "Progman")
+            {
+                _elevatedForShowDesktop = true;
+                SetWindowPos(_hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+            else
+            {
+                _elevatedForShowDesktop = false;
+                if (!_contextMenuOpen)
+                {
+                    SendToBottom();
+                }
+            }
+        }
+
+        private IntPtr WndProcHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (_taskbarCreatedMsg != 0 && (uint)msg == _taskbarCreatedMsg)
+            {
+                TaskbarListHelper.SetTaskbarTabVisibility(_hwnd, _showInTaskbarButton);
+                return IntPtr.Zero;
+            }
+
+            if (msg == WM_WINDOWPOSCHANGING &&
+                _layerMode == "Desktop" &&
+                !_elevatedForShowDesktop &&
+                !_contextMenuOpen &&
+                !_deferBottomUntilFocusLost)
+            {
+                WINDOWPOS wp = Marshal.PtrToStructure<WINDOWPOS>(lParam);
+                wp.hwndInsertAfter = HWND_BOTTOM;
+                wp.flags &= ~SWP_NOZORDER;
+                Marshal.StructureToPtr(wp, lParam, false);
+            }
+            return IntPtr.Zero;
+        }
+
+        public void Dispose()
+        {
+            RemoveWinEventHook();
+            _hwndSource?.RemoveHook(WndProcHook);
+            _hwndSource = null;
+        }
+
+        private delegate void WinEventDelegate(
+            IntPtr hWinEventHook, uint eventType, IntPtr hwnd,
+            int idObject, int idChild, uint dwEventThread, uint dwmsEventTime);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WINDOWPOS
+        {
+            public IntPtr hwnd;
+            public IntPtr hwndInsertAfter;
+            public int x;
+            public int y;
+            public int cx;
+            public int cy;
+            public uint flags;
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint RegisterWindowMessage(string lpString);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SetWinEventHook(
+            uint eventMin, uint eventMax, IntPtr hmodWinEventProc, WinEventDelegate lpfnWinEventProc,
+            uint idProcess, uint idThread, uint dwFlags);
+
+        [DllImport("user32.dll")]
+        private static extern bool UnhookWinEvent(IntPtr hWinEventHook);
+    }
+
+    public static class StartupManager
+    {
+        private const string RunRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private const string AppKeyName = "TehranDesktopWidget";
+
+        public static bool IsStartupEnabled()
+        {
+            try
+            {
+                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunRegistryPath, writable: false);
+                return key?.GetValue(AppKeyName) is string val && !string.IsNullOrWhiteSpace(val);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static void SetStartupEnabled(bool enable)
+        {
+            try
+            {
+                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunRegistryPath, writable: true)
+                    ?? Registry.CurrentUser.CreateSubKey(RunRegistryPath, writable: true);
+                if (key == null) return;
+
+                if (enable)
+                {
+                    string? exePath = Environment.ProcessPath;
+                    if (!string.IsNullOrWhiteSpace(exePath))
+                    {
+                        key.SetValue(AppKeyName, $"\"{exePath}\"");
+                    }
+                }
+                else
+                {
+                    key.DeleteValue(AppKeyName, throwOnMissingValue: false);
+                }
+            }
+            catch
+            {
+                // Ignore registry access failures.
+            }
+        }
+    }
+
+    public static class WindowsShellHelper
+    {
+        private const uint INPUT_KEYBOARD = 1;
+        private const uint KEYEVENTF_KEYUP = 0x0002;
+        private const ushort VK_LWIN = 0x5B;
+        private const ushort VK_N = 0x4E;
+
+        public static void ToggleNotificationCenterAndCalendar()
+        {
+            try
+            {
+                INPUT[] inputs =
+                {
+                    CreateKeyInput(VK_LWIN, isKeyUp: false),
+                    CreateKeyInput(VK_N, isKeyUp: false),
+                    CreateKeyInput(VK_N, isKeyUp: true),
+                    CreateKeyInput(VK_LWIN, isKeyUp: true)
+                };
+                SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+            }
+            catch
+            {
+                // Ignore if input injection is blocked in restricted desktop.
+            }
+        }
+
+        private static INPUT CreateKeyInput(ushort vk, bool isKeyUp)
+        {
+            return new INPUT
+            {
+                type = INPUT_KEYBOARD,
+                U = new InputUnion
+                {
+                    ki = new KEYBDINPUT
+                    {
+                        wVk = vk,
+                        wScan = 0,
+                        dwFlags = isKeyUp ? KEYEVENTF_KEYUP : 0,
+                        time = 0,
+                        dwExtraInfo = IntPtr.Zero
+                    }
+                }
+            };
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct INPUT
+        {
+            public uint type;
+            public InputUnion U;
+        }
+
+        [StructLayout(LayoutKind.Explicit)]
+        private struct InputUnion
+        {
+            [FieldOffset(0)] public MOUSEINPUT mi;
+            [FieldOffset(0)] public KEYBDINPUT ki;
+            [FieldOffset(0)] public HARDWAREINPUT hi;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MOUSEINPUT
+        {
+            public int dx;
+            public int dy;
+            public uint mouseData;
+            public uint dwFlags;
+            public uint time;
+            public IntPtr dwExtraInfo;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct KEYBDINPUT
+        {
+            public ushort wVk;
+            public ushort wScan;
+            public uint dwFlags;
+            public uint time;
+            public IntPtr dwExtraInfo;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct HARDWAREINPUT
+        {
+            public uint uMsg;
+            public ushort wParamL;
+            public ushort wParamH;
+        }
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern uint SendInput(uint nInputs, [In] INPUT[] pInputs, int cbSize);
+    }
+}

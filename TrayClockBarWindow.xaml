@@ -1,0 +1,124 @@
+<Window x:Class="TehranWidget.TrayClockBarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Tehran Tray Clock"
+        SizeToContent="Width"
+        MinWidth="84"
+        Height="42"
+        AllowsTransparency="True"
+        WindowStyle="None"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        FontFamily="Segoe UI Variable Text, Segoe UI, Roboto"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType">
+
+    <Window.Resources>
+        <Style TargetType="ToolTip">
+            <Setter Property="Background" Value="#F20F172A" />
+            <Setter Property="Foreground" Value="#F1F5F9" />
+            <Setter Property="BorderBrush" Value="#2EFFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TrayMenuItemStyle" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="#E2E8F0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="Bg" Background="Transparent" CornerRadius="7" Margin="3,1" Padding="10,6">
+                            <ContentPresenter ContentSource="Header" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#22FFFFFF" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TrayContextMenuStyle" TargetType="ContextMenu">
+            <Setter Property="HasDropShadow" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="#F40B1324"
+                                BorderBrush="#2CFFFFFF"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="4"
+                                MinWidth="185">
+                            <StackPanel IsItemsHost="True" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="TrayPillBorder"
+            CornerRadius="5"
+            Padding="8,3"
+            Background="#01000000"
+            Cursor="Hand"
+            MouseEnter="TrayPill_MouseEnter"
+            MouseLeave="TrayPill_MouseLeave"
+            MouseDown="TrayPill_MouseDown"
+            MouseLeftButtonUp="TrayPill_MouseLeftButtonUp">
+        <Border.ContextMenu>
+            <ContextMenu Style="{StaticResource TrayContextMenuStyle}">
+                <MenuItem Style="{StaticResource TrayMenuItemStyle}" Header="Calendar &amp; Notifications" Click="MenuCalendarNotifications_Click" />
+                <MenuItem Style="{StaticResource TrayMenuItemStyle}" Header="Show Desktop Widget" Click="MenuShowWidget_Click" />
+                <MenuItem Style="{StaticResource TrayMenuItemStyle}" Header="Settings &amp; Themes..." Click="MenuSettings_Click" />
+                <MenuItem Style="{StaticResource TrayMenuItemStyle}" Header="Hide 2-Line Tray Clock" Click="MenuHideBar_Click" />
+                <MenuItem Style="{StaticResource TrayMenuItemStyle}" Header="Exit Widget" Click="MenuExit_Click" />
+            </ContextMenu>
+        </Border.ContextMenu>
+
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock x:Name="TrayTimeText"
+                       Text="16:59"
+                       FontSize="12.5"
+                       FontWeight="SemiBold"
+                       Foreground="#FFFFFF"
+                       Typography.NumeralAlignment="Tabular"
+                       HorizontalAlignment="Center"
+                       LineHeight="15"
+                       LineStackingStrategy="BlockLineHeight" />
+            <TextBlock x:Name="TrayDateText"
+                       Text="1405/09/08"
+                       FontSize="10.5"
+                       FontWeight="Normal"
+                       Foreground="#DCE8FA"
+                       Typography.NumeralAlignment="Tabular"
+                       HorizontalAlignment="Center"
+                       Margin="0,1,0,0"
+                       LineHeight="13"
+                       LineStackingStrategy="BlockLineHeight" />
+        </StackPanel>
+    </Border>
+</Window>
