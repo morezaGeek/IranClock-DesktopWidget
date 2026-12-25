@@ -4,7 +4,7 @@
         Title="Tehran Tray Clock"
         SizeToContent="Width"
         MinWidth="86"
-        Height="42"
+        Height="44"
         AllowsTransparency="True"
         WindowStyle="None"
         Background="Transparent"
@@ -118,6 +118,17 @@
                        HorizontalAlignment="Center"
                        Margin="0,1,0,0"
                        LineHeight="13"
+                       LineStackingStrategy="BlockLineHeight" />
+            <TextBlock x:Name="TrayGregorianText"
+                       Text="2026/12/25"
+                       Visibility="Collapsed"
+                       FontSize="9.2"
+                       FontWeight="Normal"
+                       Foreground="#9CB0CE"
+                       Typography.NumeralAlignment="Tabular"
+                       HorizontalAlignment="Center"
+                       Margin="0,0.5,0,0"
+                       LineHeight="11"
                        LineStackingStrategy="BlockLineHeight" />
         </StackPanel>
     </Border>

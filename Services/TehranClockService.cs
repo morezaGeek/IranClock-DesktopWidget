@@ -14,6 +14,12 @@ namespace TehranWidget.Services
             "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand"
         };
 
+        private static readonly string[] ShamsiMonthsShort =
+        {
+            "Far", "Ord", "Kho", "Tir", "Mor", "Sha",
+            "Meh", "Aba", "Aza", "Dey", "Bah", "Esf"
+        };
+
         public TehranClockService()
         {
             try
@@ -85,6 +91,19 @@ namespace TehranWidget.Services
         public string FormatGregorian(DateTime tehranDateTime)
         {
             return tehranDateTime.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+        }
+
+        public string FormatCompactNumericGregorian(DateTime tehranDateTime)
+        {
+            return tehranDateTime.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+        }
+
+        public string FormatTwoLineBothDates(DateTime tehranDateTime)
+        {
+            int month = _persianCalendar.GetMonth(tehranDateTime);
+            int day = _persianCalendar.GetDayOfMonth(tehranDateTime);
+            string gregShort = tehranDateTime.ToString("MMM d", CultureInfo.InvariantCulture);
+            return string.Format(CultureInfo.InvariantCulture, "{0} {1} · {2}", day, ShamsiMonthsShort[month - 1], gregShort);
         }
     }
 }

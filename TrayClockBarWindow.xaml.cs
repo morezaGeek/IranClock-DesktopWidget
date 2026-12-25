@@ -134,13 +134,64 @@ namespace TehranWidget
                 ? tehranNow.ToString("HH:mm", CultureInfo.InvariantCulture)
                 : tehranNow.ToString("h:mm tt", CultureInfo.InvariantCulture);
 
-            string dateText = dateFormat == "ShortName"
-                ? _clockService.FormatShortNameJalali(tehranNow)
-                : _clockService.FormatCompactNumericJalali(tehranNow);
+            bool isThreeLine = string.Equals(dateFormat, "ThreeLineNumeric", StringComparison.OrdinalIgnoreCase) ||
+                               string.Equals(dateFormat, "ThreeLineName", StringComparison.OrdinalIgnoreCase);
 
-            bool sizeChanged = TrayTimeText.Text.Length != timeText.Length || TrayDateText.Text.Length != dateText.Length;
+            string dateText;
+            string gregText = "";
+            if (string.Equals(dateFormat, "ThreeLineNumeric", StringComparison.OrdinalIgnoreCase))
+            {
+                dateText = _clockService.FormatCompactNumericJalali(tehranNow);
+                gregText = _clockService.FormatCompactNumericGregorian(tehranNow);
+            }
+            else if (string.Equals(dateFormat, "ThreeLineName", StringComparison.OrdinalIgnoreCase))
+            {
+                dateText = _clockService.FormatShortNameJalali(tehranNow);
+                gregText = _clockService.FormatGregorian(tehranNow);
+            }
+            else if (string.Equals(dateFormat, "TwoLineBoth", StringComparison.OrdinalIgnoreCase))
+            {
+                dateText = _clockService.FormatTwoLineBothDates(tehranNow);
+            }
+            else if (string.Equals(dateFormat, "ShortName", StringComparison.OrdinalIgnoreCase))
+            {
+                dateText = _clockService.FormatShortNameJalali(tehranNow);
+            }
+            else
+            {
+                dateText = _clockService.FormatCompactNumericJalali(tehranNow);
+            }
+
+            bool layoutChanged = (TrayGregorianText.Visibility == Visibility.Visible) != isThreeLine;
+            bool sizeChanged = layoutChanged ||
+                               TrayTimeText.Text.Length != timeText.Length ||
+                               TrayDateText.Text.Length != dateText.Length ||
+                               TrayGregorianText.Text.Length != gregText.Length;
+
+            if (isThreeLine)
+            {
+                TrayPillBorder.Padding = new Thickness(8, 1.5, 8, 1.5);
+                TrayTimeText.FontSize = 11.5;
+                TrayTimeText.LineHeight = 13.0;
+                TrayDateText.FontSize = 9.8;
+                TrayDateText.LineHeight = 11.5;
+                TrayDateText.Margin = new Thickness(0, 0.5, 0, 0);
+                TrayGregorianText.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                TrayPillBorder.Padding = new Thickness(8, 3, 8, 3);
+                TrayTimeText.FontSize = 12.5;
+                TrayTimeText.LineHeight = 15.0;
+                TrayDateText.FontSize = 10.5;
+                TrayDateText.LineHeight = 13.0;
+                TrayDateText.Margin = new Thickness(0, 1, 0, 0);
+                TrayGregorianText.Visibility = Visibility.Collapsed;
+            }
+
             TrayTimeText.Text = timeText;
             TrayDateText.Text = dateText;
+            TrayGregorianText.Text = gregText;
             TrayPillBorder.ToolTip = $"Tehran Time · {_clockService.FormatFullJalali(tehranNow)}\n{_clockService.FormatGregorian(tehranNow)} · Click: Calendar & Notifications · Right-click: Menu";
 
             if (modeChanged)
@@ -171,11 +222,13 @@ namespace TehranWidget
             {
                 TrayTimeText.Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42));
                 TrayDateText.Foreground = new SolidColorBrush(Color.FromRgb(51, 65, 85));
+                TrayGregorianText.Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139));
             }
             else
             {
                 TrayTimeText.Foreground = Brushes.White;
                 TrayDateText.Foreground = new SolidColorBrush(Color.FromRgb(220, 232, 250));
+                TrayGregorianText.Foreground = new SolidColorBrush(Color.FromRgb(156, 176, 206));
             }
         }
 

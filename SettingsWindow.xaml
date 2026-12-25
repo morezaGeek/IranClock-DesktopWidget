@@ -509,7 +509,7 @@
                         <!-- 2. System Tray (2-Line Time & Date) -->
                         <Border Style="{StaticResource SectionCardStyle}">
                             <StackPanel>
-                                <TextBlock Text="SYSTEM TRAY (2-LINE CLOCK &amp; DATE)" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC" Margin="0,0,0,8" />
+                                <TextBlock Text="SYSTEM TRAY (CLOCK &amp; DATES)" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC" Margin="0,0,0,8" />
 
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
@@ -517,8 +517,8 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Add 2-Line Clock &amp; Date to System Tray" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
-                                        <TextBlock Text="Shows Tehran time &amp; Shamsi date on taskbar" FontSize="10.5" Foreground="#7E93B3" />
+                                        <TextBlock Text="Add Clock &amp; Dates to System Tray" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
+                                        <TextBlock Text="Tehran time with Shamsi &amp; Gregorian dates on taskbar" FontSize="10.5" Foreground="#7E93B3" />
                                     </StackPanel>
                                     <CheckBox x:Name="TrayClockBarToggle" Grid.Column="1" Style="{StaticResource GlassToggleStyle}"
                                               VerticalAlignment="Center" Click="TrayClockBarToggle_Click" />
@@ -543,8 +543,11 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="Tray Date Format" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
                                     <ComboBox x:Name="TrayFormatComboBox" Grid.Column="1" Style="{StaticResource DarkComboBoxStyle}" SelectionChanged="TrayFormatComboBox_SelectionChanged">
-                                        <ComboBoxItem Content="Numeric (1405/09/08)" Tag="Numeric" />
-                                        <ComboBoxItem Content="Month Name (8 Azar 1405)" Tag="ShortName" />
+                                        <ComboBoxItem Content="2-Line: Shamsi (1405/10/04)" Tag="Numeric" />
+                                        <ComboBoxItem Content="2-Line: Shamsi (4 Dey 1405)" Tag="ShortName" />
+                                        <ComboBoxItem Content="3-Line: Both Numeric" Tag="ThreeLineNumeric" />
+                                        <ComboBoxItem Content="3-Line: Both Named" Tag="ThreeLineName" />
+                                        <ComboBoxItem Content="2-Line: Both (4 Dey · Dec 25)" Tag="TwoLineBoth" />
                                     </ComboBox>
                                 </Grid>
 
@@ -810,7 +813,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock x:Name="VersionLabelText" Text="IranClock&amp;DesktopWidget v1.2.0" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
+                                        <TextBlock x:Name="VersionLabelText" Text="IranClock&amp;DesktopWidget v1.2.1" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
                                         <TextBlock x:Name="UpdateStatusText" Text="Up to date · Checks GitHub every 1 hour" FontSize="10.5" Foreground="#7E93B3" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="GitHub" Style="{StaticResource PillButtonStyle}" Padding="10,5" Margin="10,0,0,0" VerticalAlignment="Center" Click="GitHubLinkButton_Click" />

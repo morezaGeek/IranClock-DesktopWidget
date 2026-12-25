@@ -214,23 +214,32 @@ namespace TehranWidget
                 await FlushLayoutAsync();
                 RenderElementToPng(window.OuterCaptureGrid, defaultPngPath, 168.0);
 
-                // 2. Obsidian + Roboto + Update Available banner + collapsed forecast
-                window.SetAppearanceForPreview("Default", "Roboto", forecastCollapsed: true);
-                window.SimulateUpdateBannerForPreview("v1.2.1");
+                // 2. Render realistic taskbar composite with 3-Line Shamsi + Gregorian Tray Clock (OverClock slot)
+                var trayBar = new TrayClockBarWindow(clockService, IntPtr.Zero, previewMode: true)
+                {
+                    ShowActivated = false,
+                    Left = 40,
+                    Top = 800,
+                    FontFamily = new FontFamily(FontCatalog.Resolve("Roboto").FamilyChain)
+                };
+                trayBar.Show();
+                trayBar.UpdateDisplay(clockService.GetTehranNow(), true, "ThreeLineNumeric", "OverClock", 0);
                 await FlushLayoutAsync();
-                RenderElementToPng(window.OuterCaptureGrid, strongPngPath, 168.0);
+                byte[] tray3LineBytes = RenderElementToPngBytes(trayBar.TrayPillBorder, 168.0);
+                CompositeOntoDesktopWithTaskbar(defaultPngPath, tray3LineBytes, strongPngPath);
+                trayBar.Close();
 
-                // 3. Frosted Light + Strong contrast + Roboto + collapsed forecast (without banner)
-                window.UpdateAvailableBanner.Visibility = Visibility.Collapsed;
+                // 3. Frosted Light + Strong contrast + Roboto + collapsed forecast
                 window.SetThemeForPreview("FrostedLight", accent: "Auto");
                 window.SetAppearanceForPreview("Strong", "Roboto", forecastCollapsed: true);
                 await FlushLayoutAsync();
                 RenderElementToPng(window.OuterCaptureGrid, lightPngPath, 168.0);
 
-                // 4. Settings: Theme Studio with Contrast + Roboto selected
+                // 4. Settings: Theme Studio with Roboto + 3-Line Tray Date Format selected
                 settings.Theme = "Obsidian";
                 settings.TextContrast = "Strong";
                 settings.FontId = "Roboto";
+                settings.TrayDateFormat = "ThreeLineNumeric";
                 var settingsWin = new SettingsWindow(settings, geocodingService, updateService, null, liveSnap)
                 {
                     ShowActivated = false,

@@ -33,10 +33,11 @@ A lightweight, native Windows 11 desktop widget & taskbar clock displaying live 
 
 - **Hero Tehran Clock & Shamsi Date:** Accurate `Iran Standard Time` (`Asia/Tehran`) and `PersianCalendar` (`Sunday, 8 Azar 1405` + `1405 / 09 / 08` + Gregorian date).
 - **Live CPU & GPU System Monitor:** Dual compact telemetry cards displaying **CPU & GPU Usage %** (with color-coded load bars), **Live Clock Speed**, **Temperature (°C)**, and **Power Draw (W)** + total package wattage — using ultra-low-overhead native PDH + NVML APIs (with optional elevated `LibreHardwareMonitorLib` / PawnIO or HWiNFO64 support for Intel Core Ultra / AMD Ryzen CPU package temp).
-- **2-Line Windows Taskbar / System Tray Clock:**
+- **2-Line / 3-Line Windows Taskbar Clock (Shamsi + Gregorian):**
+  - **Flexible Date Layouts:** Show Shamsi only (`1405/10/04` or `4 Dey 1405`), **3-Line Shamsi + Gregorian** (`1405/10/04` + `2026/12/25` or `4 Dey 1405` + `Dec 25, 2026`), or **2-Line Compact Both** (`4 Dey · Dec 25`) — all fitting neatly in the native clock slot.
   - **Next to Sound & Network (`OverClock`):** Covers the native Windows clock slot cleanly so other tray icons never overlap it.
   - **Left of Tray Icons (`Auto-Follow`):** Tracks `TrayNotifyWnd` geometry automatically as tray apps open or close.
-  - **Left-Click Integration:** Clicking the 2-line Tray Clock toggles Windows 11's native **Notification Center & Calendar** (`Win + N`), right-click opens widget controls, middle-click brings up the desktop card.
+  - **Left-Click Integration:** Clicking the Tray Clock toggles Windows 11's native **Notification Center & Calendar** (`Win + N`), right-click opens widget controls, middle-click brings up the desktop card.
 - **Collapsible 5-Day Forecast & Global City Picker:** Toggle the weather panel on/off or fold the 5-day forecast into a compact single-line summary (`Sat–Wed · -4° / 8°`). Defaults to **Tehran, Iran**, with 30 built-in cities plus live worldwide city search (Open-Meteo).
 - **Theme Studio, Contrast & Font Picker:** 8 curated themes (`Obsidian`, `Amethyst`, `Emerald`, `Warm Amber`, `Rose Velvet`, `Frosted Light`, `Nordic Slate`, `Clear Glass`), live Glass Opacity slider (`45%–100%`), custom Accent Color chips, **Text Contrast (`Default` / `Strong`)**, and **Font Selector** (defaults to **`Roboto`**, plus `Segoe UI Variable`, `Bahnschrift`, `Segoe UI`, `Calibri`, `Cascadia Code`).
 - **Ultra-Low CPU Footprint (`~0.02%–0.15%`):** Minute-boundary aligned timer when seconds are hidden, `BitmapCache` shadow isolation, and zero-exception native telemetry polling.

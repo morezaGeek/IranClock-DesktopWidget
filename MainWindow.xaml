@@ -437,8 +437,7 @@
                                     VerticalAlignment="Center">
                                 <TextBlock x:Name="JalaliNumericText"
                                            Text="1405 / 09 / 08"
-                                           FontFamily="Cascadia Mono, Segoe UI Variable Text, Consolas"
-                                           FontSize="11"
+                                           FontSize="11.5"
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource AccentTextBrush}"
                                            Typography.NumeralAlignment="Tabular" />
@@ -503,7 +502,7 @@
                                           VerticalAlignment="Center"
                                           Margin="0,0,7,0" />
                                     <TextBlock x:Name="UpdateBannerTitle"
-                                               Text="Update Available · v1.2.0"
+                                               Text="Update Available · v1.2.1"
                                                FontSize="11.5"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource PrimaryTextBrush}"
