@@ -1,8 +1,66 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Media;
 
 namespace TehranWidget.Models
 {
+    public sealed class FontOption
+    {
+        public string Id { get; init; } = "Roboto";
+        public string DisplayName { get; init; } = "Roboto";
+        public string FamilyChain { get; init; } = "Roboto, Segoe UI Variable Display, Segoe UI Variable Text, Segoe UI";
+        public string ProbeFamily { get; init; } = "Roboto";
+    }
+
+    public static class FontCatalog
+    {
+        public static IReadOnlyList<FontOption> All { get; } = new List<FontOption>
+        {
+            new FontOption { Id = "Roboto", DisplayName = "Roboto", FamilyChain = "Roboto, Segoe UI Variable Display, Segoe UI Variable Text, Segoe UI", ProbeFamily = "Roboto" },
+            new FontOption { Id = "SegoeVariable", DisplayName = "Segoe UI Variable", FamilyChain = "Segoe UI Variable Display, Segoe UI Variable Text, Segoe UI", ProbeFamily = "Segoe UI Variable Display" },
+            new FontOption { Id = "Bahnschrift", DisplayName = "Bahnschrift", FamilyChain = "Bahnschrift, Segoe UI", ProbeFamily = "Bahnschrift" },
+            new FontOption { Id = "SegoeUI", DisplayName = "Segoe UI (Classic)", FamilyChain = "Segoe UI", ProbeFamily = "Segoe UI" },
+            new FontOption { Id = "Calibri", DisplayName = "Calibri", FamilyChain = "Calibri, Segoe UI", ProbeFamily = "Calibri" },
+            new FontOption { Id = "Cascadia", DisplayName = "Cascadia Code", FamilyChain = "Cascadia Code, Cascadia Mono, Consolas, Segoe UI", ProbeFamily = "Cascadia Code" }
+        };
+
+        private static IReadOnlyList<FontOption>? _available;
+
+        /// <summary>Fonts from the catalog that are installed on this PC (Roboto and Windows fallbacks are always included).</summary>
+        public static IReadOnlyList<FontOption> Available
+        {
+            get
+            {
+                if (_available != null) return _available;
+                HashSet<string> installed;
+                try
+                {
+                    installed = new HashSet<string>(
+                        Fonts.SystemFontFamilies.Select(f => f.Source),
+                        StringComparer.OrdinalIgnoreCase);
+                }
+                catch
+                {
+                    installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                }
+
+                _available = All
+                    .Where(f => f.Id == "Roboto" || f.Id == "SegoeVariable" || f.Id == "SegoeUI" || installed.Contains(f.ProbeFamily))
+                    .ToList();
+                return _available;
+            }
+        }
+
+        public static FontOption Resolve(string? id)
+        {
+            foreach (FontOption f in All)
+            {
+                if (string.Equals(f.Id, id, StringComparison.OrdinalIgnoreCase)) return f;
+            }
+            return All[0];
+        }
+    }
     public sealed class WidgetThemePalette
     {
         public string Id { get; init; } = "Obsidian";
@@ -18,7 +76,7 @@ namespace TehranWidget.Models
 
         public string PrimaryTextHex { get; init; } = "#FFFFFF";
         public string SecondaryTextHex { get; init; } = "#DCE8FA";
-        public string MutedTextHex { get; init; } = "#7E94B8";
+        public string MutedTextHex { get; init; } = "#8A9EBD";
 
         public string SubCardBgHex { get; init; } = "#12FFFFFF";
         public string SubCardBorderHex { get; init; } = "#1EFFFFFF";

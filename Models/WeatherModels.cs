@@ -37,8 +37,8 @@ namespace TehranWidget.Models
         public string BarEndHex { get; init; } = "#FBBF24";
         public string TooltipText { get; init; } = "";
 
-        public string MinTempDisplay => $"{Math.Round(MinTempC):0}°";
-        public string MaxTempDisplay => $"{Math.Round(MaxTempC):0}°";
+        public string MinTempDisplay => $"{(int)Math.Round(MinTempC)}°";
+        public string MaxTempDisplay => $"{(int)Math.Round(MaxTempC)}°";
         public bool ShowPrecip => PrecipProbability >= 15;
         public string PrecipDisplay => $"{PrecipProbability}%";
     }
@@ -74,8 +74,13 @@ namespace TehranWidget.Models
         public string Theme { get; set; } = "Obsidian";
         public double GlassOpacity { get; set; } = 0.88;
         public string AccentColor { get; set; } = "Auto";
+        public string TextContrast { get; set; } = "Default";
+        public string FontId { get; set; } = "Roboto";
 
         public bool ShowWeather { get; set; } = false;
+        public bool ForecastCollapsed { get; set; } = false;
+        public bool ShowHardware { get; set; } = true;
+        public int HardwareRefreshSeconds { get; set; } = 2;
         public bool ShowSeconds { get; set; } = false;
 
         public string CityName { get; set; } = "Tehran";

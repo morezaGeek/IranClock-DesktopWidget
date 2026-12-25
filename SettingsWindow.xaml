@@ -242,6 +242,33 @@
             </Setter>
         </Style>
 
+        <!-- Segmented Toggle Button (Default / Strong) -->
+        <Style x:Key="SegmentButtonStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="#CBD5E1" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="SegBg" Background="Transparent" CornerRadius="8" Padding="14,4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="SegBg" Property="Background" Value="#1AFFFFFF" />
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Selected">
+                                <Setter TargetName="SegBg" Property="Background" Value="#F1F5F9" />
+                                <Setter Property="Foreground" Value="#0F172A" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Section Card Style -->
         <Style x:Key="SectionCardStyle" TargetType="Border">
             <Setter Property="Background" Value="#10FFFFFF" />
@@ -429,6 +456,53 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </Grid>
+
+                                <!-- Text Contrast (Default / Strong) -->
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="95" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Text Contrast" FontSize="11.5" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                                    <Border Grid.Column="1"
+                                            HorizontalAlignment="Left"
+                                            Background="#14FFFFFF"
+                                            BorderBrush="#24FFFFFF"
+                                            BorderThickness="1"
+                                            CornerRadius="10"
+                                            Padding="2">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button x:Name="ContrastDefaultButton" Content="Default" Style="{StaticResource SegmentButtonStyle}" Click="ContrastDefaultButton_Click" />
+                                            <Button x:Name="ContrastStrongButton" Content="Strong" Style="{StaticResource SegmentButtonStyle}" Click="ContrastStrongButton_Click" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <!-- Font Family -->
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="95" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Font" FontSize="11.5" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="FontComboBox"
+                                              Grid.Column="1"
+                                              Style="{StaticResource DarkComboBoxStyle}"
+                                              SelectionChanged="FontComboBox_SelectionChanged">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" Text="{Binding DisplayName}" FontFamily="{Binding Family}" FontSize="12.5" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="16:07 · 1405" FontFamily="{Binding Family}" FontSize="11" Foreground="#8A9EBD" Margin="14,0,0,0" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </Grid>
                             </StackPanel>
                         </Border>
 
@@ -595,6 +669,65 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- 3b. System Monitor (CPU & GPU) -->
+                        <Border Style="{StaticResource SectionCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="SYSTEM MONITOR (CPU &amp; GPU)" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC" Margin="0,0,0,8" />
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Show CPU &amp; GPU Monitor" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
+                                        <TextBlock Text="Clock speed, temperature &amp; wattage draw" FontSize="10.5" Foreground="#7E93B3" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="ShowHardwareToggle" Grid.Column="1" Style="{StaticResource GlassToggleStyle}"
+                                              VerticalAlignment="Center" Click="ShowHardwareToggle_Click" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="185" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Sensor Refresh Rate" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="HardwareIntervalComboBox" Grid.Column="1" Style="{StaticResource DarkComboBoxStyle}" SelectionChanged="HardwareIntervalComboBox_SelectionChanged">
+                                        <ComboBoxItem Content="1 second (Fast)" Tag="1" />
+                                        <ComboBoxItem Content="2 seconds (Recommended)" Tag="2" />
+                                        <ComboBoxItem Content="3 seconds (Balanced)" Tag="3" />
+                                        <ComboBoxItem Content="5 seconds (Ultra-Low CPU)" Tag="5" />
+                                    </ComboBox>
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="HardwareSensorStatusText"
+                                                   Text="CPU Temp requires Administrator (PawnIO) or HWiNFO"
+                                                   FontSize="10.5"
+                                                   Foreground="#FBBF24"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Button x:Name="RunAsAdminButton"
+                                            Grid.Column="1"
+                                            Content="Run as Admin"
+                                            Background="#24FBBF24"
+                                            BorderBrush="#55FBBF24"
+                                            Foreground="#FDE68A"
+                                            Style="{StaticResource PillButtonStyle}"
+                                            Padding="9,4.5"
+                                            Margin="8,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Click="RunAsAdminButton_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
                         <!-- 4. Clock, Layer & Startup -->
                         <Border Style="{StaticResource SectionCardStyle}">
                             <StackPanel>
@@ -677,8 +810,8 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock x:Name="VersionLabelText" Text="IranClock&amp;DesktopWidget v1.1.0" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
-                                        <TextBlock x:Name="UpdateStatusText" Text="Up to date · Auto-updates enabled" FontSize="10.5" Foreground="#7E93B3" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="VersionLabelText" Text="IranClock&amp;DesktopWidget v1.2.0" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
+                                        <TextBlock x:Name="UpdateStatusText" Text="Up to date · Checks GitHub every 1 hour" FontSize="10.5" Foreground="#7E93B3" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="GitHub" Style="{StaticResource PillButtonStyle}" Padding="10,5" Margin="10,0,0,0" VerticalAlignment="Center" Click="GitHubLinkButton_Click" />
                                 </Grid>

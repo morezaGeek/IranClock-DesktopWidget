@@ -5,7 +5,7 @@
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 
-A lightweight, native Windows 11 desktop widget & taskbar clock displaying live **Tehran Time (`IRST · UTC+3:30`)**, **Jalali (Shamsi) Date** in crisp English typography, and **Current + 5-Day Weather Forecast** — complete with a single-file Windows Installer and automatic GitHub self-updater.
+A lightweight, native Windows 11 desktop widget & taskbar clock displaying live **Tehran Time (`IRST · UTC+3:30`)**, **Jalali (Shamsi) Date** in crisp English typography (**Roboto** default + font selector), **Current + Collapsible 5-Day Weather Forecast**, and a **Live CPU & GPU System Monitor** — complete with a single-file Windows Installer and hourly GitHub self-updater.
 
 <p align="center">
   <img src="docs/screenshots/desktop-overview.png" alt="IranClock&DesktopWidget on Windows 11 Desktop and 2-Line Taskbar Clock" width="90%" />
@@ -32,15 +32,16 @@ A lightweight, native Windows 11 desktop widget & taskbar clock displaying live 
 ## Highlights
 
 - **Hero Tehran Clock & Shamsi Date:** Accurate `Iran Standard Time` (`Asia/Tehran`) and `PersianCalendar` (`Sunday, 8 Azar 1405` + `1405 / 09 / 08` + Gregorian date).
+- **Live CPU & GPU System Monitor:** Dual compact telemetry cards displaying **CPU & GPU Usage %** (with color-coded load bars), **Live Clock Speed**, **Temperature (°C)**, and **Power Draw (W)** + total package wattage — using ultra-low-overhead native PDH + NVML APIs (with optional elevated `LibreHardwareMonitorLib` / PawnIO or HWiNFO64 support for Intel Core Ultra / AMD Ryzen CPU package temp).
 - **2-Line Windows Taskbar / System Tray Clock:**
   - **Next to Sound & Network (`OverClock`):** Covers the native Windows clock slot cleanly so other tray icons never overlap it.
   - **Left of Tray Icons (`Auto-Follow`):** Tracks `TrayNotifyWnd` geometry automatically as tray apps open or close.
   - **Left-Click Integration:** Clicking the 2-line Tray Clock toggles Windows 11's native **Notification Center & Calendar** (`Win + N`), right-click opens widget controls, middle-click brings up the desktop card.
-- **Show Weather Toggle & Global City Picker:** Toggle the weather forecast card on/off anytime. Defaults to **Tehran, Iran**, with 30 built-in cities plus live worldwide city search (Open-Meteo).
-- **Theme Studio:** 8 curated themes (`Obsidian`, `Amethyst`, `Emerald`, `Warm Amber`, `Rose Velvet`, `Frosted Light`, `Nordic Slate`, `Clear Glass`), live Glass Opacity slider (`45%–100%`), and custom Accent Color chips.
-- **Near-Zero Idle CPU (`~0.02%`):** Minute-boundary aligned timer when seconds are hidden, `BitmapCache` shadow isolation, and zero background polling when weather is collapsed.
+- **Collapsible 5-Day Forecast & Global City Picker:** Toggle the weather panel on/off or fold the 5-day forecast into a compact single-line summary (`Sat–Wed · -4° / 8°`). Defaults to **Tehran, Iran**, with 30 built-in cities plus live worldwide city search (Open-Meteo).
+- **Theme Studio, Contrast & Font Picker:** 8 curated themes (`Obsidian`, `Amethyst`, `Emerald`, `Warm Amber`, `Rose Velvet`, `Frosted Light`, `Nordic Slate`, `Clear Glass`), live Glass Opacity slider (`45%–100%`), custom Accent Color chips, **Text Contrast (`Default` / `Strong`)**, and **Font Selector** (defaults to **`Roboto`**, plus `Segoe UI Variable`, `Bahnschrift`, `Segoe UI`, `Calibri`, `Cascadia Code`).
+- **Ultra-Low CPU Footprint (`~0.02%–0.15%`):** Minute-boundary aligned timer when seconds are hidden, `BitmapCache` shadow isolation, and zero-exception native telemetry polling.
 - **Task Manager & Auto-Boot:** Always listed cleanly under **Task Manager → Apps**, with 1-click **Start Automatically with Windows**.
-- **Built-in GitHub Auto-Updater:** Checks `releases/latest`, displays an **`Update Available`** banner right on the widget, verifies `SHA256SUMS.txt`, silently updates via `IranClockDesktopWidgetSetup.exe`, and relaunches automatically.
+- **Built-in Hourly GitHub Auto-Updater:** Checks `releases/latest` at startup and automatically **every 1 hour**, displays a clickable **`Update Available`** banner directly on the main widget card, verifies `SHA256SUMS.txt`, silently updates via `IranClockDesktopWidgetSetup.exe`, and relaunches automatically.
 
 ## Download & Install
 
@@ -55,9 +56,9 @@ Version numbers are controlled from the single `VERSION` file:
 
 ### Option A — 1-Command Local Publish (`gh` CLI)
 ```powershell
-.\scripts\publish-release.ps1 -NewVersion 1.2.0
+.\scripts\publish-release.ps1 -NewVersion 1.3.0
 ```
-This builds `IranClockDesktopWidgetSetup.exe`, bumps `VERSION`, commits & tags `v1.2.0`, pushes to GitHub, and creates the GitHub Release with `SHA256SUMS.txt`.
+This builds `IranClockDesktopWidgetSetup.exe`, bumps `VERSION`, commits & tags `v1.3.0`, pushes to GitHub, and creates the GitHub Release with `SHA256SUMS.txt`.
 
 ### Option B — Automated GitHub Actions CI/CD
 A ready-to-use workflow is included in `scripts/release.workflow.yml`. Copy it to `.github/workflows/release.yml` (requires the GitHub `workflow` token scope: `gh auth refresh -s workflow`), and any push updating `VERSION` will build and publish the release automatically on `windows-latest`.

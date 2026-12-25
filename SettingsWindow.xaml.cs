@@ -35,6 +35,13 @@ namespace TehranWidget
             public Visibility AutoLabelVisibility { get; init; } = Visibility.Collapsed;
         }
 
+        private sealed class FontChoiceVm
+        {
+            public string Id { get; init; } = "";
+            public string DisplayName { get; init; } = "";
+            public FontFamily Family { get; init; } = new FontFamily("Segoe UI");
+        }
+
         private readonly WidgetSettings _settings;
         private readonly GeocodingService _geocodingService;
         private readonly UpdateService _updateService;
@@ -45,12 +52,14 @@ namespace TehranWidget
         public event Action<bool>? StartupToggled;
         public event Action<UpdateInfo?>? UpdateFound;
         public event Action? InstallUpdateRequested;
+        public event Action? RunAsAdminRequested;
 
         public SettingsWindow(
             WidgetSettings settings,
             GeocodingService geocodingService,
             UpdateService updateService,
-            UpdateInfo? availableUpdate = null)
+            UpdateInfo? availableUpdate = null,
+            HardwareSnapshot? initialHardware = null)
         {
             InitializeComponent();
             _settings = settings;
@@ -58,7 +67,7 @@ namespace TehranWidget
             _updateService = updateService;
 
             Loaded += SettingsWindow_Loaded;
-            PopulateControls(availableUpdate);
+            PopulateControls(availableUpdate, initialHardware);
             _isInitializing = false;
         }
 
@@ -69,10 +78,12 @@ namespace TehranWidget
             SettingsScrollViewer.MaxHeight = Math.Max(340, maxH - 125);
         }
 
-        private void PopulateControls(UpdateInfo? availableUpdate)
+        private void PopulateControls(UpdateInfo? availableUpdate, HardwareSnapshot? initialHardware)
         {
             RefreshThemeSwatches();
             RefreshAccentChips();
+            RefreshContrastButtons();
+            PopulateFontChoices();
 
             int opacityPct = (int)Math.Round(Math.Max(0.45, Math.Min(1.0, _settings.GlassOpacity)) * 100);
             OpacitySlider.Value = opacityPct;
@@ -95,6 +106,7 @@ namespace TehranWidget
             UpdateActiveCityBadge(current);
 
             ShowWeatherToggle.IsChecked = _settings.ShowWeather;
+            ShowHardwareToggle.IsChecked = _settings.ShowHardware;
             TrayClockBarToggle.IsChecked = _settings.ShowTrayClockBar;
             TrayIconToggle.IsChecked = _settings.ShowTrayIcon;
             HideDesktopToggle.IsChecked = _settings.HideDesktopWidget;
@@ -105,12 +117,37 @@ namespace TehranWidget
             TaskbarButtonToggle.IsChecked = _settings.ShowInTaskbarButton;
 
             TrayOffsetText.Text = $"{_settings.TrayClockOffsetX} px";
+            SelectComboByTag(HardwareIntervalComboBox, Math.Clamp(_settings.HardwareRefreshSeconds, 1, 5).ToString());
             SelectComboByTag(TrayPlacementComboBox, _settings.TrayPlacementMode);
             SelectComboByTag(TrayFormatComboBox, _settings.TrayDateFormat);
             SelectComboByTag(LayerComboBox, _settings.LayerMode);
 
             VersionLabelText.Text = $"IranClock&DesktopWidget {UpdateService.GetCurrentVersionDisplay()}";
             SetUpdateInfo(availableUpdate);
+            UpdateHardwareStatus(initialHardware);
+        }
+
+        public void UpdateHardwareStatus(HardwareSnapshot? snap)
+        {
+            bool elevated = snap?.IsElevated ?? HardwareMonitorService.CheckIsElevated();
+            if (snap?.CpuTempC.HasValue == true)
+            {
+                HardwareSensorStatusText.Text = $"All sensors active · CPU Temp via {snap.CpuTempSource} · GPU via {snap.GpuSource}";
+                HardwareSensorStatusText.Foreground = new SolidColorBrush(Color.FromRgb(52, 211, 153));
+                RunAsAdminButton.Visibility = Visibility.Collapsed;
+            }
+            else if (elevated)
+            {
+                HardwareSensorStatusText.Text = "Running as Administrator · Install PawnIO if CPU temp is N/A";
+                HardwareSensorStatusText.Foreground = new SolidColorBrush(Color.FromRgb(125, 211, 252));
+                RunAsAdminButton.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                HardwareSensorStatusText.Text = "CPU Clock/Power & GPU active · Run as Admin for CPU Temp";
+                HardwareSensorStatusText.Foreground = new SolidColorBrush(Color.FromRgb(251, 191, 36));
+                RunAsAdminButton.Visibility = Visibility.Visible;
+            }
         }
 
         public void SetUpdateInfo(UpdateInfo? info)
@@ -124,7 +161,7 @@ namespace TehranWidget
             }
             else
             {
-                UpdateStatusText.Text = "Up to date · Auto-updates enabled";
+                UpdateStatusText.Text = "Up to date · Checks GitHub every 1 hour";
                 UpdateStatusText.Foreground = new SolidColorBrush(Color.FromRgb(126, 147, 179));
                 InstallUpdateButton.Visibility = Visibility.Collapsed;
             }
@@ -134,6 +171,54 @@ namespace TehranWidget
         {
             InstallUpdateButton.IsEnabled = false;
             InstallUpdateButton.Content = $"Downloading {pct}%";
+        }
+
+        private void RefreshContrastButtons()
+        {
+            bool strong = string.Equals(_settings.TextContrast, "Strong", StringComparison.OrdinalIgnoreCase);
+            ContrastDefaultButton.Tag = strong ? null : "Selected";
+            ContrastStrongButton.Tag = strong ? "Selected" : null;
+        }
+
+        private void PopulateFontChoices()
+        {
+            var list = new List<FontChoiceVm>();
+            foreach (FontOption f in FontCatalog.Available)
+            {
+                list.Add(new FontChoiceVm
+                {
+                    Id = f.Id,
+                    DisplayName = f.DisplayName,
+                    Family = new FontFamily(f.FamilyChain)
+                });
+            }
+            FontComboBox.ItemsSource = list;
+
+            string activeId = FontCatalog.Resolve(_settings.FontId).Id;
+            int idx = list.FindIndex(v => string.Equals(v.Id, activeId, StringComparison.OrdinalIgnoreCase));
+            FontComboBox.SelectedIndex = idx >= 0 ? idx : 0;
+        }
+
+        private void ContrastDefaultButton_Click(object sender, RoutedEventArgs e) => SetContrast("Default");
+        private void ContrastStrongButton_Click(object sender, RoutedEventArgs e) => SetContrast("Strong");
+
+        private void SetContrast(string mode)
+        {
+            if (string.Equals(_settings.TextContrast, mode, StringComparison.OrdinalIgnoreCase)) return;
+            _settings.TextContrast = mode;
+            RefreshContrastButtons();
+            SettingsApplied?.Invoke();
+        }
+
+        private void FontComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isInitializing) return;
+            if (FontComboBox.SelectedItem is FontChoiceVm vm &&
+                !string.Equals(_settings.FontId, vm.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                _settings.FontId = vm.Id;
+                SettingsApplied?.Invoke();
+            }
         }
 
         private void RefreshThemeSwatches()
@@ -258,6 +343,29 @@ namespace TehranWidget
         {
             _settings.ShowWeather = ShowWeatherToggle.IsChecked == true;
             SettingsApplied?.Invoke();
+        }
+
+        private void ShowHardwareToggle_Click(object sender, RoutedEventArgs e)
+        {
+            _settings.ShowHardware = ShowHardwareToggle.IsChecked == true;
+            SettingsApplied?.Invoke();
+        }
+
+        private void HardwareIntervalComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isInitializing) return;
+            if (HardwareIntervalComboBox.SelectedItem is ComboBoxItem cbi &&
+                cbi.Tag is string tag &&
+                int.TryParse(tag, out int secs))
+            {
+                _settings.HardwareRefreshSeconds = Math.Clamp(secs, 1, 10);
+                SettingsApplied?.Invoke();
+            }
+        }
+
+        private void RunAsAdminButton_Click(object sender, RoutedEventArgs e)
+        {
+            RunAsAdminRequested?.Invoke();
         }
 
         private void CityComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

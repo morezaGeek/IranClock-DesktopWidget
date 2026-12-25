@@ -18,7 +18,30 @@ namespace TehranWidget
 {
     public partial class App : Application
     {
+        private const string SingleInstanceMutexName = "IranClockDesktopWidget_SingleInstance_Mutex";
         private Mutex? _singleInstanceMutex;
+        private bool _ownsMutex;
+
+        public void ReleaseSingleInstanceMutex()
+        {
+            if (_singleInstanceMutex != null)
+            {
+                if (_ownsMutex)
+                {
+                    try { _singleInstanceMutex.ReleaseMutex(); } catch { }
+                    _ownsMutex = false;
+                }
+                _singleInstanceMutex.Dispose();
+                _singleInstanceMutex = null;
+            }
+        }
+
+        public void ReacquireSingleInstanceMutex()
+        {
+            if (_singleInstanceMutex != null) return;
+            _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool createdNew);
+            _ownsMutex = createdNew;
+        }
 
         protected override async void OnStartup(StartupEventArgs e)
         {
@@ -31,9 +54,16 @@ namespace TehranWidget
                 return;
             }
 
-            if (e.Args.Length >= 3 && string.Equals(e.Args[0], "--render-preview", StringComparison.OrdinalIgnoreCase))
+            if (e.Args.Length >= 1 && string.Equals(e.Args[0], "--test-hardware", StringComparison.OrdinalIgnoreCase))
             {
-                await RunPreviewRenderAsync(e.Args[1], e.Args[2]);
+                string? outFile = e.Args.Length >= 2 ? e.Args[1] : null;
+                await RunHardwareSelfTestAsync(outFile);
+                return;
+            }
+
+            if (e.Args.Length >= 5 && string.Equals(e.Args[0], "--render-preview", StringComparison.OrdinalIgnoreCase))
+            {
+                await RunPreviewRenderAsync(e.Args[1], e.Args[2], e.Args[3], e.Args[4]);
                 return;
             }
 
@@ -44,7 +74,24 @@ namespace TehranWidget
                 return;
             }
 
-            _singleInstanceMutex = new Mutex(initiallyOwned: true, "IranClockDesktopWidget_SingleInstance_Mutex", out bool createdNew);
+            bool waitForPrevious = e.Args.Length >= 1 &&
+                                   string.Equals(e.Args[0], "--elevated-relaunch", StringComparison.OrdinalIgnoreCase);
+
+            bool createdNew = false;
+            int attempts = waitForPrevious ? 20 : 1;
+            for (int i = 0; i < attempts; i++)
+            {
+                _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out createdNew);
+                if (createdNew)
+                {
+                    _ownsMutex = true;
+                    break;
+                }
+                _singleInstanceMutex.Dispose();
+                _singleInstanceMutex = null;
+                if (i + 1 < attempts) await Task.Delay(200);
+            }
+
             if (!createdNew)
             {
                 Shutdown(0);
@@ -68,7 +115,66 @@ namespace TehranWidget
             mainWindow.Show();
         }
 
-        private async Task RunPreviewRenderAsync(string widgetUpdatePngPath, string settingsPngPath)
+        private async Task RunHardwareSelfTestAsync(string? outFile)
+        {
+            try
+            {
+                using var hw = new HardwareMonitorService();
+                await Task.Delay(500);
+                HardwareSnapshot idle = hw.Sample();
+
+                // Brief 1.4s multi-core compute burst to verify live clock & RAPL power response
+                using var cts = new CancellationTokenSource(1400);
+                var tasks = new Task[Math.Min(8, Environment.ProcessorCount)];
+                for (int i = 0; i < tasks.Length; i++)
+                {
+                    tasks[i] = Task.Run(() =>
+                    {
+                        double x = 1.0;
+                        while (!cts.IsCancellationRequested) x = Math.Sqrt(x + 9876.54321);
+                    });
+                }
+                await Task.Delay(900);
+                HardwareSnapshot load = hw.Sample();
+                await Task.WhenAll(tasks);
+
+                string FormatSnap(string label, HardwareSnapshot s) => string.Format(
+                    CultureInfo.InvariantCulture,
+                    "[{0}] Elevated={1} | CPU={2} Clock={3} ({4}) Load={5} Temp={6} ({7}) Power={8} ({9}) | GPU={10} Temp={11} Power={12} Clock={13} Load={14} ({15}) | Total={16}",
+                    label,
+                    s.IsElevated,
+                    s.CpuName,
+                    s.CpuClockMhz.HasValue ? $"{s.CpuClockMhz.Value / 1000.0:0.00} GHz" : "N/A",
+                    s.CpuClockSource,
+                    s.CpuLoadPercent.HasValue ? $"{s.CpuLoadPercent.Value:0.0}%" : "N/A",
+                    s.CpuTempC.HasValue ? $"{s.CpuTempC.Value:0.0}C" : (s.NeedsAdminForCpuTemp ? "RequiresAdmin" : "N/A"),
+                    s.CpuTempSource,
+                    s.CpuPowerWatts.HasValue ? $"{s.CpuPowerWatts.Value:0.0}W" : "N/A",
+                    s.CpuPowerSource,
+                    s.GpuName,
+                    s.GpuTempC.HasValue ? $"{s.GpuTempC.Value:0}C" : "N/A",
+                    s.GpuPowerWatts.HasValue ? $"{s.GpuPowerWatts.Value:0.0}W" : "N/A",
+                    s.GpuClockMhz.HasValue ? $"{s.GpuClockMhz.Value:0}MHz" : "N/A",
+                    s.GpuLoadPercent.HasValue ? $"{s.GpuLoadPercent.Value:0}%" : "N/A",
+                    s.GpuSource,
+                    s.TotalPowerWatts.HasValue ? $"{s.TotalPowerWatts.Value:0.0}W" : "N/A");
+
+                string report = FormatSnap("IDLE", idle) + Environment.NewLine + FormatSnap("LOAD", load);
+                Console.WriteLine(report);
+                if (!string.IsNullOrWhiteSpace(outFile))
+                {
+                    File.WriteAllText(outFile, report);
+                }
+                Shutdown(0);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex.ToString());
+                Shutdown(1);
+            }
+        }
+
+        private async Task RunPreviewRenderAsync(string defaultPngPath, string strongPngPath, string lightPngPath, string settingsPngPath)
         {
             try
             {
@@ -80,11 +186,16 @@ namespace TehranWidget
                 var settings = new WidgetSettings
                 {
                     ShowWeather = true,
+                    ShowHardware = true,
                     ShowSeconds = false,
                     ShowTrayClockBar = true,
                     TrayPlacementMode = "OverClock",
                     Theme = "Obsidian",
-                    GlassOpacity = 0.88
+                    AccentColor = "Auto",
+                    GlassOpacity = 0.88,
+                    TextContrast = "Default",
+                    FontId = "Roboto",
+                    ForecastCollapsed = false
                 };
 
                 var window = new MainWindow(clockService, weatherService, geocodingService, settingsService, settings, previewMode: true)
@@ -97,16 +208,30 @@ namespace TehranWidget
                 window.Show();
 
                 await window.LoadWeatherForPreviewAsync(TimeSpan.FromSeconds(12));
-                window.SimulateUpdateBannerForPreview("v1.1.0");
-                await FlushLayoutAsync();
-                RenderElementToPng(window.OuterCaptureGrid, widgetUpdatePngPath, 168.0);
+                HardwareSnapshot liveSnap = await window.SampleHardwareForPreviewAsync();
 
-                var simUpdate = new UpdateInfo
-                {
-                    LatestVersion = new Version(1, 1, 0),
-                    TagName = "v1.1.0"
-                };
-                var settingsWin = new SettingsWindow(settings, geocodingService, updateService, simUpdate)
+                // 1. Default Roboto, Obsidian, expanded forecast + live CPU/GPU System Monitor
+                await FlushLayoutAsync();
+                RenderElementToPng(window.OuterCaptureGrid, defaultPngPath, 168.0);
+
+                // 2. Obsidian + Roboto + Update Available banner + collapsed forecast
+                window.SetAppearanceForPreview("Default", "Roboto", forecastCollapsed: true);
+                window.SimulateUpdateBannerForPreview("v1.2.1");
+                await FlushLayoutAsync();
+                RenderElementToPng(window.OuterCaptureGrid, strongPngPath, 168.0);
+
+                // 3. Frosted Light + Strong contrast + Roboto + collapsed forecast (without banner)
+                window.UpdateAvailableBanner.Visibility = Visibility.Collapsed;
+                window.SetThemeForPreview("FrostedLight", accent: "Auto");
+                window.SetAppearanceForPreview("Strong", "Roboto", forecastCollapsed: true);
+                await FlushLayoutAsync();
+                RenderElementToPng(window.OuterCaptureGrid, lightPngPath, 168.0);
+
+                // 4. Settings: Theme Studio with Contrast + Roboto selected
+                settings.Theme = "Obsidian";
+                settings.TextContrast = "Strong";
+                settings.FontId = "Roboto";
+                var settingsWin = new SettingsWindow(settings, geocodingService, updateService, null, liveSnap)
                 {
                     ShowActivated = false,
                     Left = 520,
@@ -114,7 +239,7 @@ namespace TehranWidget
                 };
                 settingsWin.Show();
                 await FlushLayoutAsync();
-                settingsWin.SettingsScrollViewer.ScrollToBottom();
+                settingsWin.SettingsScrollViewer.ScrollToTop();
                 await FlushLayoutAsync();
                 RenderElementToPng(settingsWin.SettingsRootGrid, settingsPngPath, 168.0);
                 settingsWin.Close();
@@ -140,6 +265,8 @@ namespace TehranWidget
                 var settings = new WidgetSettings
                 {
                     ShowWeather = false,
+                    ShowHardware = true,
+                    HardwareRefreshSeconds = 2,
                     ShowSeconds = false,
                     ShowTrayClockBar = true,
                     TrayPlacementMode = "LeftOfTray"
@@ -153,6 +280,7 @@ namespace TehranWidget
                 };
                 MainWindow = window;
                 window.Show();
+                await window.SampleHardwareForPreviewAsync();
 
                 var trayBar = new TrayClockBarWindow(clockService, IntPtr.Zero, previewMode: false)
                 {
@@ -162,12 +290,17 @@ namespace TehranWidget
                 trayBar.UpdateDisplay(clockService.GetTehranNow(), settings.Use24Hour, settings.TrayDateFormat, "LeftOfTray", 0);
 
                 await FlushLayoutAsync();
-                await Task.Delay(750);
+                // Wait for .NET 10 startup / Tiered JIT background compilation to settle
+                await Task.Delay(2500);
 
                 Process proc = Process.GetCurrentProcess();
+                proc.Refresh();
                 TimeSpan cpuStart = proc.TotalProcessorTime;
                 Stopwatch sw = Stopwatch.StartNew();
-                await Task.Delay(4000);
+                // Simulate 2 live 2-second hardware polls during 4s steady-state benchmark
+                await Task.Delay(1950);
+                await window.SampleHardwareForPreviewAsync();
+                await Task.Delay(1600);
                 sw.Stop();
                 proc.Refresh();
                 TimeSpan cpuEnd = proc.TotalProcessorTime;
@@ -327,8 +460,7 @@ namespace TehranWidget
 
         protected override void OnExit(ExitEventArgs e)
         {
-            _singleInstanceMutex?.ReleaseMutex();
-            _singleInstanceMutex?.Dispose();
+            ReleaseSingleInstanceMutex();
             base.OnExit(e);
         }
     }

@@ -39,6 +39,10 @@ namespace TehranWidget.Services
             };
             _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd($"IranClockDesktopWidget/{GetCurrentVersion()}");
             _httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+            _httpClient.DefaultRequestHeaders.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue
+            {
+                NoCache = true
+            };
         }
 
         public static Version GetCurrentVersion()

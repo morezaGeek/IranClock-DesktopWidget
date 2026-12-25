@@ -3,6 +3,8 @@ obj/
 dist/
 dist_v2/
 dist_v3/
+dist_hw_test/
+dist_ui_test/
 release/
 Installer/Resources/payload.zip
 .vs/

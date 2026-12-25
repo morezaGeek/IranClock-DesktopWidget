@@ -1,6 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -8,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using TehranWidget.Models;
 using TehranWidget.Services;
@@ -30,7 +32,12 @@ namespace TehranWidget
         private readonly DispatcherTimer _weatherTimer;
         private readonly DispatcherTimer _retryTimer;
         private readonly DispatcherTimer _updateTimer;
+        private readonly DispatcherTimer _hardwareTimer;
         private CancellationTokenSource? _weatherCts;
+
+        private HardwareMonitorService? _hardwareService;
+        private HardwareSnapshot? _lastHardwareSnapshot;
+        private bool _isSamplingHardware;
 
         private TrayClockBarWindow? _trayClockBar;
         private SettingsWindow? _settingsWindow;
@@ -102,9 +109,15 @@ namespace TehranWidget
 
             _updateTimer = new DispatcherTimer(DispatcherPriority.Background)
             {
-                Interval = TimeSpan.FromHours(6)
+                Interval = TimeSpan.FromHours(1)
             };
             _updateTimer.Tick += async (_, _) => await CheckForUpdatesSilentAsync();
+
+            _hardwareTimer = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.HardwareRefreshSeconds, 1, 10))
+            };
+            _hardwareTimer.Tick += async (_, _) => await SampleHardwareAsync();
 
             SourceInitialized += MainWindow_SourceInitialized;
             ContentRendered += MainWindow_ContentRendered;
@@ -143,6 +156,8 @@ namespace TehranWidget
             _layerManager.Attach(_settings.LayerMode, _settings.ShowInTaskbarButton);
             ApplyThemeAndAccent();
             ApplyWeatherVisibilityUi();
+            ApplyHardwareVisibilityUi();
+            ApplyForecastCollapseUi(animate: false);
             UpdateCityLabels();
             SyncMenuAndTrayState();
         }
@@ -175,6 +190,11 @@ namespace TehranWidget
                 }
             }
 
+            if (_settings.ShowHardware && !_previewMode)
+            {
+                StartHardwareMonitoring();
+            }
+
             if (!_previewMode)
             {
                 _updateTimer.Start();
@@ -190,7 +210,7 @@ namespace TehranWidget
         {
             _availableUpdate = new UpdateInfo
             {
-                LatestVersion = new Version(1, 1, 0),
+                LatestVersion = new Version(1, 2, 1),
                 TagName = versionTag
             };
             UpdateBannerTitle.Text = $"Update Available · {versionTag}";
@@ -206,6 +226,7 @@ namespace TehranWidget
             if (accent != null) _settings.AccentColor = accent;
             ApplyThemeAndAccent();
             ApplyWeatherVisibilityUi();
+            ApplyHardwareVisibilityUi();
         }
 
         public void SetWeatherVisibleForPreview(bool showWeather)
@@ -213,6 +234,31 @@ namespace TehranWidget
             _settings.ShowWeather = showWeather;
             ApplyWeatherVisibilityUi();
             ApplyThemeAndAccent();
+        }
+
+        public void SetAppearanceForPreview(string contrast, string fontId, bool forecastCollapsed)
+        {
+            _settings.TextContrast = contrast;
+            _settings.FontId = fontId;
+            _settings.ForecastCollapsed = forecastCollapsed;
+            ApplyThemeAndAccent();
+            ApplyForecastCollapseUi(animate: false);
+        }
+
+        public void SetHardwareVisibleForPreview(bool showHardware)
+        {
+            _settings.ShowHardware = showHardware;
+            ApplyHardwareVisibilityUi();
+            ApplyThemeAndAccent();
+        }
+
+        public async Task<HardwareSnapshot> SampleHardwareForPreviewAsync()
+        {
+            EnsureHardwareService();
+            await Task.Delay(450);
+            HardwareSnapshot snap = await Task.Run(() => _hardwareService!.Sample());
+            ApplyHardwareSnapshot(snap);
+            return snap;
         }
 
         public async Task LoadWeatherForPreviewAsync(TimeSpan timeout)
@@ -369,6 +415,7 @@ namespace TehranWidget
             WindText.Text = $"{Math.Round(snapshot.WindSpeedKmh):0} km/h";
 
             ForecastList.ItemsSource = snapshot.NextFiveDays;
+            UpdateForecastSummary();
 
             string timeStr = snapshot.FetchedAtTehran.ToString("HH:mm", CultureInfo.InvariantCulture);
             UpdatedStatusText.Text = snapshot.IsCachedFallback
@@ -382,6 +429,226 @@ namespace TehranWidget
         {
             WeatherSectionPanel.Visibility = _settings.ShowWeather ? Visibility.Visible : Visibility.Collapsed;
             UpdateWeatherSwitchColors(ThemeCatalog.Resolve(_settings.Theme));
+        }
+
+        private void ApplyHardwareVisibilityUi()
+        {
+            HardwareSectionPanel.Visibility = _settings.ShowHardware ? Visibility.Visible : Visibility.Collapsed;
+            UpdateHardwareSwitchColors(ThemeCatalog.Resolve(_settings.Theme));
+        }
+
+        private void UpdateHardwareSwitchColors(WidgetThemePalette palette)
+        {
+            Color accent = ResolveAccentColor(palette);
+            if (_settings.ShowHardware)
+            {
+                HardwareSwitchTrack.Background = new SolidColorBrush(Color.FromArgb(220, accent.R, accent.G, accent.B));
+                HardwareSwitchTrack.BorderBrush = new SolidColorBrush(accent);
+                HardwareSwitchThumb.Fill = Brushes.White;
+                HardwareSwitchThumb.HorizontalAlignment = HorizontalAlignment.Right;
+            }
+            else
+            {
+                HardwareSwitchTrack.Background = new SolidColorBrush(
+                    palette.IsLight ? Color.FromArgb(35, 15, 23, 42) : Color.FromArgb(34, 255, 255, 255));
+                HardwareSwitchTrack.BorderBrush = new SolidColorBrush(
+                    palette.IsLight ? Color.FromArgb(55, 15, 23, 42) : Color.FromArgb(46, 255, 255, 255));
+                HardwareSwitchThumb.Fill = new SolidColorBrush(
+                    palette.IsLight ? Color.FromRgb(100, 116, 139) : Color.FromRgb(203, 213, 225));
+                HardwareSwitchThumb.HorizontalAlignment = HorizontalAlignment.Left;
+            }
+        }
+
+        private void EnsureHardwareService()
+        {
+            _hardwareService ??= new HardwareMonitorService();
+        }
+
+        private async void StartHardwareMonitoring()
+        {
+            if (!_settings.ShowHardware || _settings.HideDesktopWidget)
+            {
+                _hardwareTimer.Stop();
+                return;
+            }
+
+            _hardwareTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.HardwareRefreshSeconds, 1, 10));
+            if (!_hardwareTimer.IsEnabled)
+            {
+                _hardwareTimer.Start();
+            }
+
+            await SampleHardwareAsync();
+        }
+
+        private async Task SampleHardwareAsync()
+        {
+            if (_isSamplingHardware || !_settings.ShowHardware || (_settings.HideDesktopWidget && !_previewMode)) return;
+            _isSamplingHardware = true;
+            try
+            {
+                HardwareSnapshot snap = await Task.Run(() =>
+                {
+                    EnsureHardwareService();
+                    return _hardwareService!.Sample();
+                });
+                ApplyHardwareSnapshot(snap);
+            }
+            catch
+            {
+                // Keep UI resilient against transient driver errors.
+            }
+            finally
+            {
+                _isSamplingHardware = false;
+            }
+        }
+
+        private void ApplyHardwareSnapshot(HardwareSnapshot snap)
+        {
+            _lastHardwareSnapshot = snap;
+            WidgetThemePalette palette = ThemeCatalog.Resolve(_settings.Theme);
+            bool light = palette.IsLight;
+            Color barStart = light ? Color.FromRgb(2, 132, 199) : Color.FromRgb(56, 189, 248);
+
+            // ---- CPU: usage is the hero value + bar; clock lives in the header badge ----
+            if (snap.CpuLoadPercent.HasValue)
+            {
+                double load = Math.Clamp(snap.CpuLoadPercent.Value, 0.0, 100.0);
+                CpuLoadValueText.Text = Math.Round(load).ToString("0", CultureInfo.InvariantCulture);
+                SetUsageBar(CpuBarFillColumn, CpuBarRestColumn, load);
+                CpuBarStartStop.Color = barStart;
+                CpuBarEndStop.Color = GetLoadColor(load, light);
+            }
+            else
+            {
+                CpuLoadValueText.Text = "--";
+                SetUsageBar(CpuBarFillColumn, CpuBarRestColumn, 0.0);
+            }
+
+            CpuClockBadgeText.Text = FormatClock(snap.CpuClockMhz);
+
+            if (snap.CpuTempC.HasValue)
+            {
+                CpuTempText.Text = $"{(int)Math.Round(snap.CpuTempC.Value)}°C";
+                CpuTempText.Foreground = new SolidColorBrush(GetThermalColor(snap.CpuTempC.Value, light));
+                CpuTempText.Visibility = Visibility.Visible;
+                CpuTempAdminButton.Visibility = Visibility.Collapsed;
+            }
+            else if (snap.NeedsAdminForCpuTemp)
+            {
+                CpuTempText.Visibility = Visibility.Collapsed;
+                CpuTempAdminButton.Foreground = new SolidColorBrush(
+                    light ? Color.FromRgb(180, 83, 9) : Color.FromRgb(251, 191, 36));
+                CpuTempAdminButton.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                CpuTempText.Text = "N/A";
+                CpuTempText.Foreground = (Brush)Resources["MutedTextBrush"];
+                CpuTempText.Visibility = Visibility.Visible;
+                CpuTempAdminButton.Visibility = Visibility.Collapsed;
+            }
+
+            CpuPowerText.Text = snap.CpuPowerWatts.HasValue
+                ? string.Format(CultureInfo.InvariantCulture, "{0:0.0} W", snap.CpuPowerWatts.Value)
+                : "-- W";
+
+            CpuCardBorder.ToolTip = string.Format(
+                CultureInfo.InvariantCulture,
+                "{0}\nUsage: {1}  ·  Clock: {2}\nTemp: {3}  ·  Power: {4}",
+                _hardwareService?.CpuFullName ?? snap.CpuName,
+                snap.CpuLoadPercent.HasValue ? $"{snap.CpuLoadPercent.Value:0}%" : "N/A",
+                snap.CpuClockMhz.HasValue ? $"{snap.CpuClockMhz.Value / 1000.0:0.00} GHz" : "N/A",
+                snap.CpuTempC.HasValue ? $"{snap.CpuTempC.Value:0.0}°C" : (snap.NeedsAdminForCpuTemp ? "Requires Admin (PawnIO)" : "N/A"),
+                snap.CpuPowerWatts.HasValue ? $"{snap.CpuPowerWatts.Value:0.0} W" : "N/A");
+
+            // ---- GPU: same layout as CPU for a consistent read ----
+            if (snap.GpuLoadPercent.HasValue)
+            {
+                double load = Math.Clamp(snap.GpuLoadPercent.Value, 0.0, 100.0);
+                GpuLoadValueText.Text = Math.Round(load).ToString("0", CultureInfo.InvariantCulture);
+                SetUsageBar(GpuBarFillColumn, GpuBarRestColumn, load);
+                GpuBarStartStop.Color = barStart;
+                GpuBarEndStop.Color = GetLoadColor(load, light);
+            }
+            else
+            {
+                GpuLoadValueText.Text = "--";
+                SetUsageBar(GpuBarFillColumn, GpuBarRestColumn, 0.0);
+            }
+
+            GpuClockBadgeText.Text = FormatClock(snap.GpuClockMhz);
+
+            if (snap.GpuTempC.HasValue)
+            {
+                GpuTempText.Text = $"{(int)Math.Round(snap.GpuTempC.Value)}°C";
+                GpuTempText.Foreground = new SolidColorBrush(GetThermalColor(snap.GpuTempC.Value, light));
+            }
+            else
+            {
+                GpuTempText.Text = "N/A";
+                GpuTempText.Foreground = (Brush)Resources["MutedTextBrush"];
+            }
+
+            GpuPowerText.Text = snap.GpuPowerWatts.HasValue
+                ? string.Format(CultureInfo.InvariantCulture, "{0:0.0} W", snap.GpuPowerWatts.Value)
+                : "-- W";
+
+            GpuCardBorder.ToolTip = string.Format(
+                CultureInfo.InvariantCulture,
+                "{0}\nUsage: {1}  ·  Clock: {2}\nTemp: {3}  ·  Power: {4}",
+                _hardwareService?.GpuFullName ?? snap.GpuName,
+                snap.GpuLoadPercent.HasValue ? $"{snap.GpuLoadPercent.Value:0}%" : "N/A",
+                snap.GpuClockMhz.HasValue ? $"{snap.GpuClockMhz.Value:0} MHz" : "N/A",
+                snap.GpuTempC.HasValue ? $"{snap.GpuTempC.Value:0}°C" : "N/A",
+                snap.GpuPowerWatts.HasValue ? $"{snap.GpuPowerWatts.Value:0.0} W" : "N/A");
+
+            // ---- Footer & toggle summary pill ----
+            HardwareNamesText.Text = $"{snap.CpuName} · {snap.GpuName}";
+            if (snap.TotalPowerWatts.HasValue)
+            {
+                TotalPowerText.Text = string.Format(CultureInfo.InvariantCulture, "Total {0:0.0} W", snap.TotalPowerWatts.Value);
+                HardwareSummaryBadgeText.Text = string.Format(CultureInfo.InvariantCulture, "{0:0} W", snap.TotalPowerWatts.Value);
+            }
+            else
+            {
+                TotalPowerText.Text = "";
+                HardwareSummaryBadgeText.Text = "CPU · GPU";
+            }
+
+            _settingsWindow?.UpdateHardwareStatus(snap);
+        }
+
+        private static void SetUsageBar(ColumnDefinition fill, ColumnDefinition rest, double percent)
+        {
+            double ratio = Math.Clamp(percent / 100.0, 0.03, 1.0);
+            fill.Width = new GridLength(ratio, GridUnitType.Star);
+            rest.Width = new GridLength(Math.Max(0.0001, 1.0 - ratio), GridUnitType.Star);
+        }
+
+        private static string FormatClock(double? mhz)
+        {
+            if (!mhz.HasValue || mhz.Value <= 0) return "-- MHz";
+            return mhz.Value >= 1000.0
+                ? string.Format(CultureInfo.InvariantCulture, "{0:0.00} GHz", mhz.Value / 1000.0)
+                : string.Format(CultureInfo.InvariantCulture, "{0:0} MHz", mhz.Value);
+        }
+
+        private static Color GetLoadColor(double percent, bool isLightTheme)
+        {
+            if (percent < 35.0) return isLightTheme ? Color.FromRgb(2, 132, 199) : Color.FromRgb(56, 189, 248);
+            if (percent < 65.0) return isLightTheme ? Color.FromRgb(5, 150, 105) : Color.FromRgb(52, 211, 153);
+            if (percent < 85.0) return isLightTheme ? Color.FromRgb(217, 119, 6) : Color.FromRgb(251, 191, 36);
+            return isLightTheme ? Color.FromRgb(220, 38, 38) : Color.FromRgb(251, 113, 133);
+        }
+
+        private static Color GetThermalColor(double tempC, bool isLightTheme)
+        {
+            if (tempC < 52.0) return isLightTheme ? Color.FromRgb(2, 132, 199) : Color.FromRgb(56, 189, 248);
+            if (tempC < 68.0) return isLightTheme ? Color.FromRgb(5, 150, 105) : Color.FromRgb(52, 211, 153);
+            if (tempC < 82.0) return isLightTheme ? Color.FromRgb(217, 119, 6) : Color.FromRgb(251, 191, 36);
+            return isLightTheme ? Color.FromRgb(220, 38, 38) : Color.FromRgb(251, 113, 133);
         }
 
         private void UpdateWeatherSwitchColors(WidgetThemePalette palette)
@@ -430,6 +697,11 @@ namespace TehranWidget
 
             double opacity = Math.Max(0.45, Math.Min(1.0, _settings.GlassOpacity));
             double effectiveAlpha = Math.Max(0.28, Math.Min(0.98, opacity * palette.OpacityMultiplier));
+            if (IsStrongContrast)
+            {
+                // Strong contrast keeps the glass dense enough that text never fights a busy wallpaper.
+                effectiveAlpha = Math.Max(effectiveAlpha, 0.92);
+            }
             byte aTop = (byte)Math.Round(effectiveAlpha * 255);
             byte aBottom = (byte)Math.Round(Math.Min(0.99, effectiveAlpha + 0.05) * 255);
 
@@ -443,29 +715,83 @@ namespace TehranWidget
             RimBottomStop.Color = ParseColor(palette.BorderBottomHex, "#0BFFFFFF");
 
             Color accent = ResolveAccentColor(palette);
-            Color accentText = palette.IsLight ? DarkenColor(accent, 0.72) : LightenColor(accent, 0.35);
-            Color accentPillBg = Color.FromArgb(palette.IsLight ? (byte)32 : (byte)28, accent.R, accent.G, accent.B);
-            Color accentPillBorder = Color.FromArgb(palette.IsLight ? (byte)85 : (byte)64, accent.R, accent.G, accent.B);
+            bool strong = IsStrongContrast;
+            Color accentText = palette.IsLight
+                ? DarkenColor(accent, strong ? 0.58 : 0.72)
+                : LightenColor(accent, strong ? 0.5 : 0.35);
+            Color accentPillBg = Color.FromArgb(
+                palette.IsLight ? (byte)(strong ? 44 : 32) : (byte)(strong ? 40 : 28),
+                accent.R, accent.G, accent.B);
+            Color accentPillBorder = Color.FromArgb(
+                palette.IsLight ? (byte)(strong ? 120 : 85) : (byte)(strong ? 110 : 64),
+                accent.R, accent.G, accent.B);
 
-            SetBrush("PrimaryTextBrush", palette.PrimaryTextHex);
-            SetBrush("SecondaryTextBrush", palette.SecondaryTextHex);
-            SetBrush("MutedTextBrush", palette.MutedTextHex);
+            Color primary = ParseColor(palette.PrimaryTextHex, "#FFFFFF");
+            Color secondary = ParseColor(palette.SecondaryTextHex, "#DCE8FA");
+            Color muted = ParseColor(palette.MutedTextHex, "#8A9EBD");
+            Color headerFg = ParseColor(palette.HeaderBtnFgHex, "#9CB0CE");
+            Color headerBtnBorder = ParseColor(palette.HeaderBtnBorderHex, "#18FFFFFF");
+            Color subBg = ParseColor(palette.SubCardBgHex, "#12FFFFFF");
+            Color subBorder = ParseColor(palette.SubCardBorderHex, "#1EFFFFFF");
+            Color divider = ParseColor(palette.DividerHex, "#16FFFFFF");
+            Color track = ParseColor(palette.ForecastTrackBgHex, "#1EFFFFFF");
+            Color high = ParseColor(palette.HighTempHex, "#FCA5A5");
+            Color low = ParseColor(palette.LowTempHex, "#7DD3FC");
+
+            if (strong)
+            {
+                // Pull secondary/muted text toward the primary ink and firm up card edges.
+                secondary = BlendColor(secondary, primary, 0.6);
+                muted = BlendColor(muted, primary, 0.5);
+                headerFg = BlendColor(headerFg, primary, 0.55);
+                headerBtnBorder = ScaleAlpha(headerBtnBorder, 1.8);
+                subBg = ScaleAlpha(subBg, 1.4);
+                subBorder = ScaleAlpha(subBorder, 2.0);
+                divider = ScaleAlpha(divider, 1.9);
+                track = ScaleAlpha(track, 1.6);
+                if (palette.IsLight)
+                {
+                    high = DarkenColor(high, 0.85);
+                    low = DarkenColor(low, 0.85);
+                }
+                else
+                {
+                    high = LightenColor(high, 0.2);
+                    low = LightenColor(low, 0.2);
+                }
+            }
+
+            Resources["PrimaryTextBrush"] = new SolidColorBrush(primary);
+            Resources["SecondaryTextBrush"] = new SolidColorBrush(secondary);
+            Resources["MutedTextBrush"] = new SolidColorBrush(muted);
             Resources["AccentTextBrush"] = new SolidColorBrush(accentText);
             Resources["AccentPillBgBrush"] = new SolidColorBrush(accentPillBg);
             Resources["AccentPillBorderBrush"] = new SolidColorBrush(accentPillBorder);
-            SetBrush("SubCardBgBrush", palette.SubCardBgHex);
-            SetBrush("SubCardBorderBrush", palette.SubCardBorderHex);
-            SetBrush("DividerBrush", palette.DividerHex);
+            Resources["SubCardBgBrush"] = new SolidColorBrush(subBg);
+            Resources["SubCardBorderBrush"] = new SolidColorBrush(subBorder);
+            Resources["DividerBrush"] = new SolidColorBrush(divider);
             SetBrush("HeaderBtnBgBrush", palette.HeaderBtnBgHex);
-            SetBrush("HeaderBtnBorderBrush", palette.HeaderBtnBorderHex);
-            SetBrush("HeaderBtnFgBrush", palette.HeaderBtnFgHex);
+            Resources["HeaderBtnBorderBrush"] = new SolidColorBrush(headerBtnBorder);
+            Resources["HeaderBtnFgBrush"] = new SolidColorBrush(headerFg);
             SetBrush("ForecastHoverBgBrush", palette.ForecastHoverBgHex);
-            SetBrush("ForecastTrackBgBrush", palette.ForecastTrackBgHex);
-            SetBrush("HighTempBrush", palette.HighTempHex);
-            SetBrush("LowTempBrush", palette.LowTempHex);
+            Resources["ForecastTrackBgBrush"] = new SolidColorBrush(track);
+            Resources["HighTempBrush"] = new SolidColorBrush(high);
+            Resources["LowTempBrush"] = new SolidColorBrush(low);
+
+            ApplyFontFamily();
             Resources["PrecipBrush"] = new SolidColorBrush(accent);
 
+            Color updateGreen = palette.IsLight ? Color.FromRgb(5, 150, 105) : Color.FromRgb(52, 211, 153);
+            var updateGreenBrush = new SolidColorBrush(updateGreen);
+            UpdateBannerIcon.Stroke = updateGreenBrush;
+            UpdateActionBadgeText.Foreground = updateGreenBrush;
+
             UpdateWeatherSwitchColors(palette);
+            UpdateHardwareSwitchColors(palette);
+            if (_lastHardwareSnapshot != null)
+            {
+                ApplyHardwareSnapshot(_lastHardwareSnapshot);
+            }
             ApplyGlowColors(palette);
         }
 
@@ -522,6 +848,43 @@ namespace TehranWidget
             return Color.FromRgb((byte)(c.R * factor), (byte)(c.G * factor), (byte)(c.B * factor));
         }
 
+        private static Color BlendColor(Color from, Color to, double t)
+        {
+            t = Math.Clamp(t, 0.0, 1.0);
+            return Color.FromArgb(
+                (byte)Math.Round(from.A + (to.A - from.A) * t),
+                (byte)Math.Round(from.R + (to.R - from.R) * t),
+                (byte)Math.Round(from.G + (to.G - from.G) * t),
+                (byte)Math.Round(from.B + (to.B - from.B) * t));
+        }
+
+        private static Color ScaleAlpha(Color c, double factor)
+        {
+            return Color.FromArgb((byte)Math.Min(255.0, Math.Round(c.A * factor)), c.R, c.G, c.B);
+        }
+
+        private bool IsStrongContrast =>
+            string.Equals(_settings.TextContrast, "Strong", StringComparison.OrdinalIgnoreCase);
+
+        private string? _appliedFontChain;
+
+        private void ApplyFontFamily()
+        {
+            FontOption font = FontCatalog.Resolve(_settings.FontId);
+            if (_appliedFontChain == font.FamilyChain) return;
+            _appliedFontChain = font.FamilyChain;
+
+            var family = new System.Windows.Media.FontFamily(font.FamilyChain);
+            FontFamily = family;
+
+            if (_trayClockBar != null)
+            {
+                _trayClockBar.FontFamily = family;
+                _trayClockBar.UpdateLayout();
+                _trayClockBar.RepositionOnTaskbar();
+            }
+        }
+
         private void SyncTrayClockBar()
         {
             if (_previewMode) return;
@@ -540,6 +903,7 @@ namespace TehranWidget
                         ApplyAllSettingsLive();
                     };
                     _trayClockBar.ExitRequested += ExitApplication;
+                    _trayClockBar.FontFamily = new System.Windows.Media.FontFamily(FontCatalog.Resolve(_settings.FontId).FamilyChain);
                     _trayClockBar.Show();
                 }
 
@@ -577,6 +941,7 @@ namespace TehranWidget
             bool startup = StartupManager.IsStartupEnabled();
 
             MenuShowWeather.IsChecked = _settings.ShowWeather;
+            MenuShowHardware.IsChecked = _settings.ShowHardware;
             MenuTrayClockBar.IsChecked = _settings.ShowTrayClockBar;
 
             MenuLayerDesktop.IsChecked = _settings.LayerMode == "Desktop";
@@ -604,6 +969,7 @@ namespace TehranWidget
                 _trayService.SetVisible(_settings.ShowTrayIcon);
                 _trayService.SyncState(
                     _settings.ShowWeather,
+                    _settings.ShowHardware,
                     _settings.ShowTrayClockBar,
                     _settings.LayerMode,
                     _settings.Theme,
@@ -621,6 +987,7 @@ namespace TehranWidget
             _trayService.UpdateRequested += () => Dispatcher.InvokeAsync(StartSelfUpdateAsync);
             _trayService.SettingsRequested += () => Dispatcher.Invoke(OpenSettingsWindow);
             _trayService.ToggleWeatherRequested += () => Dispatcher.InvokeAsync(ToggleShowWeatherAsync);
+            _trayService.ToggleHardwareRequested += () => Dispatcher.Invoke(ToggleShowHardware);
             _trayService.ToggleTrayClockBarRequested += () => Dispatcher.Invoke(() =>
             {
                 _settings.ShowTrayClockBar = !_settings.ShowTrayClockBar;
@@ -642,6 +1009,7 @@ namespace TehranWidget
             _layerManager.ApplyLayerMode(_settings.LayerMode);
             _layerManager.ApplyTaskbarButtonVisibility(_settings.ShowInTaskbarButton);
             ApplyWeatherVisibilityUi();
+            ApplyHardwareVisibilityUi();
             UpdateCityLabels();
             UpdateClockDisplay(force: true);
             ScheduleNextClockTick();
@@ -656,6 +1024,15 @@ namespace TehranWidget
                 else
                 {
                     if (!IsVisible) Show();
+                }
+
+                if (_settings.ShowHardware && !_settings.HideDesktopWidget)
+                {
+                    StartHardwareMonitoring();
+                }
+                else
+                {
+                    _hardwareTimer.Stop();
                 }
             }
 
@@ -686,10 +1063,11 @@ namespace TehranWidget
                 return;
             }
 
-            _settingsWindow = new SettingsWindow(_settings, _geocodingService, _updateService, _availableUpdate);
+            _settingsWindow = new SettingsWindow(_settings, _geocodingService, _updateService, _availableUpdate, _lastHardwareSnapshot);
             _settingsWindow.SettingsApplied += ApplyAllSettingsLive;
             _settingsWindow.UpdateFound += info => ApplyUpdateAvailability(info);
             _settingsWindow.InstallUpdateRequested += async () => await StartSelfUpdateAsync();
+            _settingsWindow.RunAsAdminRequested += RequestRestartAsAdmin;
             _settingsWindow.CitySelected += async city =>
             {
                 _settings.ApplyCity(city);
@@ -715,7 +1093,10 @@ namespace TehranWidget
             try
             {
                 UpdateInfo? update = await _updateService.CheckForUpdateAsync();
-                ApplyUpdateAvailability(update);
+                if (update != null)
+                {
+                    ApplyUpdateAvailability(update);
+                }
             }
             catch
             {
@@ -928,6 +1309,8 @@ namespace TehranWidget
         }
 
         private async void ShowWeatherToggleButton_Click(object sender, RoutedEventArgs e) => await ToggleShowWeatherAsync();
+        private void ShowHardwareToggleButton_Click(object sender, RoutedEventArgs e) => ToggleShowHardware();
+        private void RunAsAdminButton_Click(object sender, RoutedEventArgs e) => RequestRestartAsAdmin();
         private void CityPickerButton_Click(object sender, RoutedEventArgs e) => OpenSettingsWindow();
         private void SettingsButton_Click(object sender, RoutedEventArgs e) => OpenSettingsWindow();
         private async void RefreshButton_Click(object sender, RoutedEventArgs e) => await LoadWeatherAsync();
@@ -952,6 +1335,102 @@ namespace TehranWidget
         private async void MenuUpdateAvailable_Click(object sender, RoutedEventArgs e) => await StartSelfUpdateAsync();
         private void MenuSettings_Click(object sender, RoutedEventArgs e) => OpenSettingsWindow();
         private async void MenuShowWeather_Click(object sender, RoutedEventArgs e) => await ToggleShowWeatherAsync();
+        private void MenuShowHardware_Click(object sender, RoutedEventArgs e) => ToggleShowHardware();
+
+        private void ForecastHeaderButton_Click(object sender, RoutedEventArgs e)
+        {
+            _settings.ForecastCollapsed = !_settings.ForecastCollapsed;
+            ApplyForecastCollapseUi(animate: true);
+            _settingsService.Save(_settings);
+        }
+
+        private void ApplyForecastCollapseUi(bool animate)
+        {
+            bool collapsed = _settings.ForecastCollapsed;
+            ForecastList.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+            ForecastHeaderButton.ToolTip = collapsed ? "Expand 5-day forecast" : "Collapse 5-day forecast";
+
+            // Chevron points up when the list is open (click to fold it up), down when folded.
+            double angle = collapsed ? 180.0 : 0.0;
+            if (animate)
+            {
+                var anim = new DoubleAnimation(angle, TimeSpan.FromMilliseconds(200))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                };
+                ForecastChevronRotate.BeginAnimation(RotateTransform.AngleProperty, anim);
+            }
+            else
+            {
+                ForecastChevronRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+                ForecastChevronRotate.Angle = angle;
+            }
+
+            UpdateForecastSummary();
+        }
+
+        private void UpdateForecastSummary()
+        {
+            List<DailyForecastItem>? days = _lastWeatherSnapshot?.NextFiveDays;
+            if (_settings.ForecastCollapsed && days != null && days.Count > 0)
+            {
+                int lo = (int)Math.Round(days.Min(d => d.MinTempC));
+                int hi = (int)Math.Round(days.Max(d => d.MaxTempC));
+                ForecastCollapsedSummaryText.Text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0}–{1}  ·  {2}° / {3}°",
+                    days[0].WeekdayShort,
+                    days[days.Count - 1].WeekdayShort,
+                    lo,
+                    hi);
+                ForecastCollapsedSummaryText.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                ForecastCollapsedSummaryText.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void ToggleShowHardware()
+        {
+            _settings.ShowHardware = !_settings.ShowHardware;
+            ApplyHardwareVisibilityUi();
+            _settingsService.Save(_settings);
+            SyncMenuAndTrayState();
+
+            if (!_previewMode)
+            {
+                if (_settings.ShowHardware && !_settings.HideDesktopWidget)
+                {
+                    StartHardwareMonitoring();
+                }
+                else
+                {
+                    _hardwareTimer.Stop();
+                }
+            }
+        }
+
+        private void RequestRestartAsAdmin()
+        {
+            if (HardwareMonitorService.CheckIsElevated()) return;
+
+            _settingsService.Save(_settings);
+            if (Application.Current is App app)
+            {
+                app.ReleaseSingleInstanceMutex();
+            }
+
+            if (HardwareMonitorService.TryRestartElevated())
+            {
+                ExitApplication();
+            }
+            else if (Application.Current is App appRetry)
+            {
+                // User cancelled UAC; re-acquire single-instance mutex and continue normally.
+                appRetry.ReacquireSingleInstanceMutex();
+            }
+        }
         private void MenuTrayClockBar_Click(object sender, RoutedEventArgs e)
         {
             _settings.ShowTrayClockBar = !_settings.ShowTrayClockBar;
@@ -975,7 +1454,9 @@ namespace TehranWidget
             _weatherTimer.Stop();
             _retryTimer.Stop();
             _updateTimer.Stop();
+            _hardwareTimer.Stop();
             _weatherCts?.Cancel();
+            _hardwareService?.Dispose();
             _settingsWindow?.Close();
             _trayClockBar?.Close();
             _layerManager.Dispose();

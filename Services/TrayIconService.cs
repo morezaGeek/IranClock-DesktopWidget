@@ -12,6 +12,7 @@ namespace TehranWidget.Services
         private readonly Forms.NotifyIcon _notifyIcon;
         private readonly Forms.ToolStripMenuItem _updateAvailableItem;
         private readonly Forms.ToolStripMenuItem _showWeatherItem;
+        private readonly Forms.ToolStripMenuItem _showHardwareItem;
         private readonly Forms.ToolStripMenuItem _trayClockBarItem;
         private readonly Forms.ToolStripMenuItem _layerDesktopItem;
         private readonly Forms.ToolStripMenuItem _layerTopmostItem;
@@ -25,6 +26,7 @@ namespace TehranWidget.Services
         public event Action? UpdateRequested;
         public event Action? SettingsRequested;
         public event Action? ToggleWeatherRequested;
+        public event Action? ToggleHardwareRequested;
         public event Action? ToggleTrayClockBarRequested;
         public event Action<string>? LayerModeRequested;
         public event Action<string>? ThemeRequested;
@@ -47,6 +49,7 @@ namespace TehranWidget.Services
             };
             var settingsItem = new Forms.ToolStripMenuItem("Settings & Themes...", null, (_, _) => SettingsRequested?.Invoke());
             _showWeatherItem = new Forms.ToolStripMenuItem("Show Weather", null, (_, _) => ToggleWeatherRequested?.Invoke());
+            _showHardwareItem = new Forms.ToolStripMenuItem("Show System Monitor", null, (_, _) => ToggleHardwareRequested?.Invoke());
             _trayClockBarItem = new Forms.ToolStripMenuItem("2-Line Tray Clock & Date", null, (_, _) => ToggleTrayClockBarRequested?.Invoke());
             var refreshItem = new Forms.ToolStripMenuItem("Refresh Weather", null, (_, _) => RefreshRequested?.Invoke());
 
@@ -76,6 +79,7 @@ namespace TehranWidget.Services
             menu.Items.Add(settingsItem);
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add(_showWeatherItem);
+            menu.Items.Add(_showHardwareItem);
             menu.Items.Add(_trayClockBarItem);
             menu.Items.Add(refreshItem);
             menu.Items.Add(new Forms.ToolStripSeparator());
@@ -125,6 +129,7 @@ namespace TehranWidget.Services
 
         public void SyncState(
             bool showWeather,
+            bool showHardware,
             bool showTrayClockBar,
             string layerMode,
             string theme,
@@ -133,6 +138,7 @@ namespace TehranWidget.Services
             bool startupEnabled)
         {
             _showWeatherItem.Checked = showWeather;
+            _showHardwareItem.Checked = showHardware;
             _trayClockBarItem.Checked = showTrayClockBar;
 
             _layerDesktopItem.Checked = layerMode == "Desktop";
