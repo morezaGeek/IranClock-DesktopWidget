@@ -61,6 +61,7 @@ namespace TehranWidget.Models
             return All[0];
         }
     }
+
     public sealed class WidgetThemePalette
     {
         public string Id { get; init; } = "Obsidian";
@@ -68,204 +69,505 @@ namespace TehranWidget.Models
         public bool IsLight { get; init; }
         public double OpacityMultiplier { get; init; } = 1.0;
 
-        public string BgTopHex { get; init; } = "#0B1324";
-        public string BgBottomHex { get; init; } = "#060B16";
+        public string BgTopHex { get; init; } = "#0D1526";
+        public string BgBottomHex { get; init; } = "#070C17";
         public string BorderTopHex { get; init; } = "#44FFFFFF";
-        public string BorderMidHex { get; init; } = "#16FFFFFF";
-        public string BorderBottomHex { get; init; } = "#0BFFFFFF";
+        public string BorderMidHex { get; init; } = "#1AFFFFFF";
+        public string BorderBottomHex { get; init; } = "#0EFFFFFF";
 
         public string PrimaryTextHex { get; init; } = "#FFFFFF";
         public string SecondaryTextHex { get; init; } = "#DCE8FA";
-        public string MutedTextHex { get; init; } = "#8A9EBD";
+        public string MutedTextHex { get; init; } = "#94A7C6";
 
-        public string SubCardBgHex { get; init; } = "#12FFFFFF";
-        public string SubCardBorderHex { get; init; } = "#1EFFFFFF";
-        public string DividerHex { get; init; } = "#16FFFFFF";
+        public string SubCardBgHex { get; init; } = "#14FFFFFF";
+        public string SubCardBorderHex { get; init; } = "#22FFFFFF";
+        public string DividerHex { get; init; } = "#1AFFFFFF";
 
-        public string HeaderBtnBgHex { get; init; } = "#10FFFFFF";
-        public string HeaderBtnBorderHex { get; init; } = "#18FFFFFF";
-        public string HeaderBtnFgHex { get; init; } = "#9CB0CE";
+        public string HeaderBtnBgHex { get; init; } = "#14FFFFFF";
+        public string HeaderBtnBorderHex { get; init; } = "#22FFFFFF";
+        public string HeaderBtnFgHex { get; init; } = "#B0C4DE";
 
-        public string ForecastHoverBgHex { get; init; } = "#14FFFFFF";
-        public string ForecastTrackBgHex { get; init; } = "#1EFFFFFF";
+        public string ForecastHoverBgHex { get; init; } = "#18FFFFFF";
+        public string ForecastTrackBgHex { get; init; } = "#22FFFFFF";
 
         public string HighTempHex { get; init; } = "#FCA5A5";
         public string LowTempHex { get; init; } = "#7DD3FC";
         public string PrecipHex { get; init; } = "#38BDF8";
 
         public string DefaultAccentHex { get; init; } = "#38BDF8";
+        public string DefaultAccentTextHex { get; init; } = "#7DD3FC";
         public string DefaultGlowPrimaryHex { get; init; } = "#38BDF8";
         public string DefaultGlowSecondaryHex { get; init; } = "#1D4ED8";
 
-        public string SwatchTopHex { get; init; } = "#111C33";
-        public string SwatchBottomHex { get; init; } = "#070C18";
+        public string SwatchTopHex { get; init; } = "#13203C";
+        public string SwatchBottomHex { get; init; } = "#070C17";
     }
 
     public sealed class AccentPreset
     {
         public string Id { get; init; } = "Auto";
         public string Label { get; init; } = "Auto";
-        public string SwatchHex { get; init; } = "#38BDF8";
+        public string SwatchHex { get; init; } = "#64748B";
+        public string DarkTrackHex { get; init; } = "#38BDF8";
+        public string DarkTextHex { get; init; } = "#7DD3FC";
+        public string DarkStrongTextHex { get; init; } = "#BAE6FD";
+        public string LightTrackHex { get; init; } = "#0284C7";
+        public string LightTextHex { get; init; } = "#0369A1";
+        public string LightStrongTextHex { get; init; } = "#075985";
+        public string[] LegacyIds { get; init; } = Array.Empty<string>();
         public bool IsAuto => string.Equals(Id, "Auto", StringComparison.OrdinalIgnoreCase);
     }
 
+    public readonly record struct ResolvedAccentColors(
+        string TrackHex,
+        string TextHex,
+        string GlowHex);
+
     public static class ThemeCatalog
     {
+        /// <summary>
+        /// 12 distinct themes organized into 3 balanced rows of 4:
+        /// Row 1: Dark & Glass (Obsidian, Graphite, Deep Ocean, Clear Glass)
+        /// Row 2: Rich Colored Jewel Tones (Forest Pine, Royal Plum, Espresso Gold, Velvet Wine)
+        /// Row 3: Light & Pastel (Arctic Ice, Warm Paper, Sage Botanical, Soft Lilac)
+        /// </summary>
         public static IReadOnlyList<WidgetThemePalette> Themes { get; } = new List<WidgetThemePalette>
         {
+            // --- Row 1: Dark & Glass ---
             new WidgetThemePalette
             {
                 Id = "Obsidian",
                 DisplayName = "Obsidian",
-                BgTopHex = "#0B1324",
-                BgBottomHex = "#060B16",
+                BgTopHex = "#0D1526",
+                BgBottomHex = "#070C17",
                 DefaultAccentHex = "#38BDF8",
+                DefaultAccentTextHex = "#7DD3FC",
                 DefaultGlowPrimaryHex = "#38BDF8",
                 DefaultGlowSecondaryHex = "#1D4ED8",
-                SwatchTopHex = "#13203C",
-                SwatchBottomHex = "#060B16"
-            },
-            new WidgetThemePalette
-            {
-                Id = "Amethyst",
-                DisplayName = "Amethyst",
-                BgTopHex = "#150E2C",
-                BgBottomHex = "#090617",
-                SecondaryTextHex = "#E9D5FF",
-                MutedTextHex = "#9F8EC7",
-                HighTempHex = "#F9A8D4",
-                LowTempHex = "#C4B5FD",
-                PrecipHex = "#A78BFA",
-                DefaultAccentHex = "#A78BFA",
-                DefaultGlowPrimaryHex = "#A78BFA",
-                DefaultGlowSecondaryHex = "#6D28D9",
-                SwatchTopHex = "#24174A",
-                SwatchBottomHex = "#0A0619"
-            },
-            new WidgetThemePalette
-            {
-                Id = "Emerald",
-                DisplayName = "Emerald",
-                BgTopHex = "#071F1B",
-                BgBottomHex = "#041110",
-                SecondaryTextHex = "#D1FAE5",
-                MutedTextHex = "#7BB3A4",
-                LowTempHex = "#6EE7B7",
-                PrecipHex = "#34D399",
-                DefaultAccentHex = "#34D399",
-                DefaultGlowPrimaryHex = "#10B981",
-                DefaultGlowSecondaryHex = "#047857",
-                SwatchTopHex = "#0D352E",
-                SwatchBottomHex = "#051412"
-            },
-            new WidgetThemePalette
-            {
-                Id = "Amber",
-                DisplayName = "Warm Amber",
-                BgTopHex = "#1F150D",
-                BgBottomHex = "#100B07",
-                SecondaryTextHex = "#FEF3C7",
-                MutedTextHex = "#B79E85",
-                HighTempHex = "#FDBA74",
-                LowTempHex = "#FDE68A",
-                PrecipHex = "#FBBF24",
-                DefaultAccentHex = "#FBBF24",
-                DefaultGlowPrimaryHex = "#F59E0B",
-                DefaultGlowSecondaryHex = "#B45309",
-                SwatchTopHex = "#362314",
-                SwatchBottomHex = "#120C07"
-            },
-            new WidgetThemePalette
-            {
-                Id = "Rose",
-                DisplayName = "Rose Velvet",
-                BgTopHex = "#230F1D",
-                BgBottomHex = "#12070F",
-                SecondaryTextHex = "#FFE4E6",
-                MutedTextHex = "#BC8EA6",
-                HighTempHex = "#FDA4AF",
-                LowTempHex = "#FBCFE8",
-                PrecipHex = "#FB7185",
-                DefaultAccentHex = "#FB7185",
-                DefaultGlowPrimaryHex = "#F43F5E",
-                DefaultGlowSecondaryHex = "#9D174D",
-                SwatchTopHex = "#3A1830",
-                SwatchBottomHex = "#140811"
-            },
-            new WidgetThemePalette
-            {
-                Id = "FrostedLight",
-                DisplayName = "Frosted Light",
-                IsLight = true,
-                BgTopHex = "#F3F7FC",
-                BgBottomHex = "#E4ECF7",
-                BorderTopHex = "#CCFFFFFF",
-                BorderMidHex = "#88CBD5E1",
-                BorderBottomHex = "#6694A3B8",
-                PrimaryTextHex = "#0F172A",
-                SecondaryTextHex = "#1E293B",
-                MutedTextHex = "#475569",
-                SubCardBgHex = "#78FFFFFF",
-                SubCardBorderHex = "#55CBD5E1",
-                DividerHex = "#240F172A",
-                HeaderBtnBgHex = "#68FFFFFF",
-                HeaderBtnBorderHex = "#4494A3B8",
-                HeaderBtnFgHex = "#334155",
-                ForecastHoverBgHex = "#66FFFFFF",
-                ForecastTrackBgHex = "#220F172A",
-                HighTempHex = "#DC2626",
-                LowTempHex = "#0284C7",
-                PrecipHex = "#0284C7",
-                DefaultAccentHex = "#0284C7",
-                DefaultGlowPrimaryHex = "#38BDF8",
-                DefaultGlowSecondaryHex = "#93C5FD",
-                SwatchTopHex = "#F4F8FD",
-                SwatchBottomHex = "#DCE7F5"
+                SwatchTopHex = "#15233F",
+                SwatchBottomHex = "#070C17"
             },
             new WidgetThemePalette
             {
                 Id = "NordicSlate",
-                DisplayName = "Nordic Slate",
-                BgTopHex = "#1E293B",
-                BgBottomHex = "#0F172A",
+                DisplayName = "Graphite",
+                BgTopHex = "#2D3748",
+                BgBottomHex = "#1C2431",
+                BorderTopHex = "#4CFFFFFF",
                 SecondaryTextHex = "#E2E8F0",
-                MutedTextHex = "#94A3B8",
-                DefaultAccentHex = "#67E8F9",
-                DefaultGlowPrimaryHex = "#22D3EE",
+                MutedTextHex = "#A3B4C9",
+                SubCardBgHex = "#16FFFFFF",
+                SubCardBorderHex = "#26FFFFFF",
+                DefaultAccentHex = "#60A5FA",
+                DefaultAccentTextHex = "#93C5FD",
+                DefaultGlowPrimaryHex = "#60A5FA",
                 DefaultGlowSecondaryHex = "#334155",
-                SwatchTopHex = "#293548",
-                SwatchBottomHex = "#0F172A"
+                SwatchTopHex = "#3A465C",
+                SwatchBottomHex = "#1E2634"
+            },
+            new WidgetThemePalette
+            {
+                Id = "DeepOcean",
+                DisplayName = "Deep Ocean",
+                BgTopHex = "#10376B",
+                BgBottomHex = "#082044",
+                BorderTopHex = "#527DD3FC",
+                SecondaryTextHex = "#E0F2FE",
+                MutedTextHex = "#93C0E8",
+                SubCardBgHex = "#18FFFFFF",
+                SubCardBorderHex = "#28FFFFFF",
+                LowTempHex = "#7DD3FC",
+                DefaultAccentHex = "#22D3EE",
+                DefaultAccentTextHex = "#67E8F9",
+                DefaultGlowPrimaryHex = "#0EA5E9",
+                DefaultGlowSecondaryHex = "#1D4ED8",
+                SwatchTopHex = "#174B8F",
+                SwatchBottomHex = "#09234A"
             },
             new WidgetThemePalette
             {
                 Id = "PureClear",
                 DisplayName = "Clear Glass",
-                OpacityMultiplier = 0.58,
-                BgTopHex = "#060B16",
-                BgBottomHex = "#040812",
-                BorderTopHex = "#52FFFFFF",
-                BorderMidHex = "#24FFFFFF",
-                BorderBottomHex = "#14FFFFFF",
-                SubCardBgHex = "#16FFFFFF",
-                SubCardBorderHex = "#24FFFFFF",
+                OpacityMultiplier = 0.52,
+                BgTopHex = "#0B1324",
+                BgBottomHex = "#060B16",
+                BorderTopHex = "#5AFFFFFF",
+                BorderMidHex = "#2AFFFFFF",
+                BorderBottomHex = "#18FFFFFF",
+                SubCardBgHex = "#1AFFFFFF",
+                SubCardBorderHex = "#2AFFFFFF",
                 DefaultAccentHex = "#38BDF8",
+                DefaultAccentTextHex = "#7DD3FC",
                 DefaultGlowPrimaryHex = "#38BDF8",
                 DefaultGlowSecondaryHex = "#1E3A8A",
-                SwatchTopHex = "#182438",
-                SwatchBottomHex = "#0B111E"
+                SwatchTopHex = "#233554",
+                SwatchBottomHex = "#111A2E"
+            },
+
+            // --- Row 2: Rich Colored Jewel Tones ---
+            new WidgetThemePalette
+            {
+                Id = "Emerald",
+                DisplayName = "Forest Pine",
+                BgTopHex = "#104A3B",
+                BgBottomHex = "#082E24",
+                BorderTopHex = "#506EE7B7",
+                SecondaryTextHex = "#D1FAE5",
+                MutedTextHex = "#8ECAB6",
+                SubCardBgHex = "#16FFFFFF",
+                SubCardBorderHex = "#28FFFFFF",
+                HighTempHex = "#FCA5A5",
+                LowTempHex = "#6EE7B7",
+                PrecipHex = "#34D399",
+                DefaultAccentHex = "#10B981",
+                DefaultAccentTextHex = "#6EE7B7",
+                DefaultGlowPrimaryHex = "#10B981",
+                DefaultGlowSecondaryHex = "#065F46",
+                SwatchTopHex = "#15634F",
+                SwatchBottomHex = "#093328"
+            },
+            new WidgetThemePalette
+            {
+                Id = "Amethyst",
+                DisplayName = "Royal Plum",
+                BgTopHex = "#341C66",
+                BgBottomHex = "#1E0F3F",
+                BorderTopHex = "#50C4B5FD",
+                SecondaryTextHex = "#EDE9FE",
+                MutedTextHex = "#BAA6E6",
+                SubCardBgHex = "#16FFFFFF",
+                SubCardBorderHex = "#28FFFFFF",
+                HighTempHex = "#F9A8D4",
+                LowTempHex = "#C4B5FD",
+                PrecipHex = "#C084FC",
+                DefaultAccentHex = "#A855F7",
+                DefaultAccentTextHex = "#D8B4FE",
+                DefaultGlowPrimaryHex = "#A855F7",
+                DefaultGlowSecondaryHex = "#6D28D9",
+                SwatchTopHex = "#47258A",
+                SwatchBottomHex = "#211047"
+            },
+            new WidgetThemePalette
+            {
+                Id = "Amber",
+                DisplayName = "Copper",
+                BgTopHex = "#4C2714",
+                BgBottomHex = "#2B150A",
+                BorderTopHex = "#50FCD34D",
+                SecondaryTextHex = "#FEF3C7",
+                MutedTextHex = "#D9B796",
+                SubCardBgHex = "#16FFFFFF",
+                SubCardBorderHex = "#28FFFFFF",
+                HighTempHex = "#FDBA74",
+                LowTempHex = "#FDE68A",
+                PrecipHex = "#FBBF24",
+                DefaultAccentHex = "#F59E0B",
+                DefaultAccentTextHex = "#FCD34D",
+                DefaultGlowPrimaryHex = "#F59E0B",
+                DefaultGlowSecondaryHex = "#B45309",
+                SwatchTopHex = "#66341B",
+                SwatchBottomHex = "#30170B"
+            },
+            new WidgetThemePalette
+            {
+                Id = "Rose",
+                DisplayName = "Velvet Wine",
+                BgTopHex = "#521832",
+                BgBottomHex = "#2E0D1C",
+                BorderTopHex = "#50FDA4AF",
+                SecondaryTextHex = "#FFE4E6",
+                MutedTextHex = "#DCA0B8",
+                SubCardBgHex = "#16FFFFFF",
+                SubCardBorderHex = "#28FFFFFF",
+                HighTempHex = "#FDA4AF",
+                LowTempHex = "#FBCFE8",
+                PrecipHex = "#FB7185",
+                DefaultAccentHex = "#F43F5E",
+                DefaultAccentTextHex = "#FDA4AF",
+                DefaultGlowPrimaryHex = "#F43F5E",
+                DefaultGlowSecondaryHex = "#9F1239",
+                SwatchTopHex = "#6E2043",
+                SwatchBottomHex = "#360E20"
+            },
+
+            // --- Row 3: Light, Paper & Pastel ---
+            new WidgetThemePalette
+            {
+                Id = "FrostedLight",
+                DisplayName = "Arctic Ice",
+                IsLight = true,
+                BgTopHex = "#F4F8FD",
+                BgBottomHex = "#E2ECF8",
+                BorderTopHex = "#D8FFFFFF",
+                BorderMidHex = "#88CBD5E1",
+                BorderBottomHex = "#6694A3B8",
+                PrimaryTextHex = "#0F172A",
+                SecondaryTextHex = "#1E293B",
+                MutedTextHex = "#475569",
+                SubCardBgHex = "#84FFFFFF",
+                SubCardBorderHex = "#66CBD5E1",
+                DividerHex = "#240F172A",
+                HeaderBtnBgHex = "#72FFFFFF",
+                HeaderBtnBorderHex = "#5594A3B8",
+                HeaderBtnFgHex = "#334155",
+                ForecastHoverBgHex = "#78FFFFFF",
+                ForecastTrackBgHex = "#240F172A",
+                HighTempHex = "#DC2626",
+                LowTempHex = "#0369A1",
+                PrecipHex = "#0284C7",
+                DefaultAccentHex = "#0284C7",
+                DefaultAccentTextHex = "#0369A1",
+                DefaultGlowPrimaryHex = "#38BDF8",
+                DefaultGlowSecondaryHex = "#93C5FD",
+                SwatchTopHex = "#F4F8FD",
+                SwatchBottomHex = "#D8E6F7"
+            },
+            new WidgetThemePalette
+            {
+                Id = "WarmCream",
+                DisplayName = "Warm Paper",
+                IsLight = true,
+                BgTopHex = "#FAF4E8",
+                BgBottomHex = "#EFE3CE",
+                BorderTopHex = "#D8FFFFFF",
+                BorderMidHex = "#88D6C5AE",
+                BorderBottomHex = "#66B8A387",
+                PrimaryTextHex = "#231B14",
+                SecondaryTextHex = "#3A2D22",
+                MutedTextHex = "#6B5847",
+                SubCardBgHex = "#88FFFDF9",
+                SubCardBorderHex = "#66D6C5AE",
+                DividerHex = "#24231B14",
+                HeaderBtnBgHex = "#78FFFDF9",
+                HeaderBtnBorderHex = "#55B8A387",
+                HeaderBtnFgHex = "#4A3A2C",
+                ForecastHoverBgHex = "#80FFFDF9",
+                ForecastTrackBgHex = "#24231B14",
+                HighTempHex = "#B91C1C",
+                LowTempHex = "#0369A1",
+                PrecipHex = "#B45309",
+                DefaultAccentHex = "#B45309",
+                DefaultAccentTextHex = "#92400E",
+                DefaultGlowPrimaryHex = "#F59E0B",
+                DefaultGlowSecondaryHex = "#FDE68A",
+                SwatchTopHex = "#FAF4E8",
+                SwatchBottomHex = "#EADBC2"
+            },
+            new WidgetThemePalette
+            {
+                Id = "SageMist",
+                DisplayName = "Sage Mist",
+                IsLight = true,
+                BgTopHex = "#EAF6EF",
+                BgBottomHex = "#D4EADF",
+                BorderTopHex = "#D8FFFFFF",
+                BorderMidHex = "#88A7D3BE",
+                BorderBottomHex = "#667BB59A",
+                PrimaryTextHex = "#0C291E",
+                SecondaryTextHex = "#1A3F30",
+                MutedTextHex = "#3E6B58",
+                SubCardBgHex = "#84FFFFFF",
+                SubCardBorderHex = "#66A7D3BE",
+                DividerHex = "#240C291E",
+                HeaderBtnBgHex = "#72FFFFFF",
+                HeaderBtnBorderHex = "#557BB59A",
+                HeaderBtnFgHex = "#1F4D3A",
+                ForecastHoverBgHex = "#78FFFFFF",
+                ForecastTrackBgHex = "#240C291E",
+                HighTempHex = "#B91C1C",
+                LowTempHex = "#0369A1",
+                PrecipHex = "#047857",
+                DefaultAccentHex = "#047857",
+                DefaultAccentTextHex = "#065F46",
+                DefaultGlowPrimaryHex = "#10B981",
+                DefaultGlowSecondaryHex = "#6EE7B7",
+                SwatchTopHex = "#EBF7F0",
+                SwatchBottomHex = "#C8E6D6"
+            },
+            new WidgetThemePalette
+            {
+                Id = "LavenderCloud",
+                DisplayName = "Soft Lilac",
+                IsLight = true,
+                BgTopHex = "#F3EFFD",
+                BgBottomHex = "#E2D9F9",
+                BorderTopHex = "#D8FFFFFF",
+                BorderMidHex = "#88C4B5E8",
+                BorderBottomHex = "#669E8ACF",
+                PrimaryTextHex = "#1E1338",
+                SecondaryTextHex = "#312257",
+                MutedTextHex = "#5B4A80",
+                SubCardBgHex = "#84FFFFFF",
+                SubCardBorderHex = "#66C4B5E8",
+                DividerHex = "#241E1338",
+                HeaderBtnBgHex = "#72FFFFFF",
+                HeaderBtnBorderHex = "#559E8ACF",
+                HeaderBtnFgHex = "#3B2866",
+                ForecastHoverBgHex = "#78FFFFFF",
+                ForecastTrackBgHex = "#241E1338",
+                HighTempHex = "#BE123C",
+                LowTempHex = "#1D4ED8",
+                PrecipHex = "#6D28D9",
+                DefaultAccentHex = "#6D28D9",
+                DefaultAccentTextHex = "#5B21B6",
+                DefaultGlowPrimaryHex = "#8B5CF6",
+                DefaultGlowSecondaryHex = "#C4B5FD",
+                SwatchTopHex = "#F4F0FD",
+                SwatchBottomHex = "#DDD2F7"
             }
         };
 
+        /// <summary>
+        /// Hand-tuned WCAG-AA/AAA accent presets with rich deep shades for Light themes
+        /// and crisp luminous shades for Dark/Colored themes.
+        /// </summary>
         public static IReadOnlyList<AccentPreset> AccentPresets { get; } = new List<AccentPreset>
         {
-            new AccentPreset { Id = "Auto", Label = "Auto", SwatchHex = "#64748B" },
-            new AccentPreset { Id = "#38BDF8", Label = "Sky", SwatchHex = "#38BDF8" },
-            new AccentPreset { Id = "#34D399", Label = "Mint", SwatchHex = "#34D399" },
-            new AccentPreset { Id = "#FBBF24", Label = "Amber", SwatchHex = "#FBBF24" },
-            new AccentPreset { Id = "#A78BFA", Label = "Violet", SwatchHex = "#A78BFA" },
-            new AccentPreset { Id = "#FB7185", Label = "Rose", SwatchHex = "#FB7185" },
-            new AccentPreset { Id = "#FB923C", Label = "Coral", SwatchHex = "#FB923C" }
+            new AccentPreset
+            {
+                Id = "Auto",
+                Label = "Auto (Theme Default)",
+                SwatchHex = "#64748B"
+            },
+            new AccentPreset
+            {
+                Id = "#0EA5E9",
+                Label = "Ocean Blue",
+                SwatchHex = "#0EA5E9",
+                DarkTrackHex = "#38BDF8",
+                DarkTextHex = "#7DD3FC",
+                DarkStrongTextHex = "#BAE6FD",
+                LightTrackHex = "#0284C7",
+                LightTextHex = "#0369A1",
+                LightStrongTextHex = "#075985",
+                LegacyIds = new[] { "#38BDF8" }
+            },
+            new AccentPreset
+            {
+                Id = "#059669",
+                Label = "Forest Emerald",
+                SwatchHex = "#059669",
+                DarkTrackHex = "#10B981",
+                DarkTextHex = "#34D399",
+                DarkStrongTextHex = "#6EE7B7",
+                LightTrackHex = "#047857",
+                LightTextHex = "#065F46",
+                LightStrongTextHex = "#064E3B",
+                LegacyIds = new[] { "#34D399" }
+            },
+            new AccentPreset
+            {
+                Id = "#0D9488",
+                Label = "Deep Teal",
+                SwatchHex = "#0D9488",
+                DarkTrackHex = "#14B8A6",
+                DarkTextHex = "#5EEAD4",
+                DarkStrongTextHex = "#99F6E4",
+                LightTrackHex = "#0F766E",
+                LightTextHex = "#115E59",
+                LightStrongTextHex = "#134E4A"
+            },
+            new AccentPreset
+            {
+                Id = "#D97706",
+                Label = "Rich Amber",
+                SwatchHex = "#D97706",
+                DarkTrackHex = "#F59E0B",
+                DarkTextHex = "#FBBF24",
+                DarkStrongTextHex = "#FDE68A",
+                LightTrackHex = "#B45309",
+                LightTextHex = "#92400E",
+                LightStrongTextHex = "#78350F",
+                LegacyIds = new[] { "#FBBF24" }
+            },
+            new AccentPreset
+            {
+                Id = "#7C3AED",
+                Label = "Royal Violet",
+                SwatchHex = "#7C3AED",
+                DarkTrackHex = "#8B5CF6",
+                DarkTextHex = "#C4B5FD",
+                DarkStrongTextHex = "#DDD6FE",
+                LightTrackHex = "#6D28D9",
+                LightTextHex = "#5B21B6",
+                LightStrongTextHex = "#4C1D95",
+                LegacyIds = new[] { "#A78BFA" }
+            },
+            new AccentPreset
+            {
+                Id = "#E11D48",
+                Label = "Crimson Rose",
+                SwatchHex = "#E11D48",
+                DarkTrackHex = "#F43F5E",
+                DarkTextHex = "#FDA4AF",
+                DarkStrongTextHex = "#FECDD3",
+                LightTrackHex = "#BE123C",
+                LightTextHex = "#9F1239",
+                LightStrongTextHex = "#881337",
+                LegacyIds = new[] { "#FB7185" }
+            },
+            new AccentPreset
+            {
+                Id = "#EA580C",
+                Label = "Burnt Coral",
+                SwatchHex = "#EA580C",
+                DarkTrackHex = "#F97316",
+                DarkTextHex = "#FDBA74",
+                DarkStrongTextHex = "#FED7AA",
+                LightTrackHex = "#C2410C",
+                LightTextHex = "#9A3412",
+                LightStrongTextHex = "#7C2D12",
+                LegacyIds = new[] { "#FB923C" }
+            }
         };
+
+        public static AccentPreset? FindAccentPreset(string? accentId)
+        {
+            if (string.IsNullOrWhiteSpace(accentId)) return AccentPresets[0];
+            foreach (AccentPreset p in AccentPresets)
+            {
+                if (string.Equals(p.Id, accentId, StringComparison.OrdinalIgnoreCase)) return p;
+                foreach (string legacy in p.LegacyIds)
+                {
+                    if (string.Equals(legacy, accentId, StringComparison.OrdinalIgnoreCase)) return p;
+                }
+            }
+            return null;
+        }
+
+        public static ResolvedAccentColors ResolveAccent(WidgetThemePalette palette, string? accentId, bool strongContrast)
+        {
+            AccentPreset? preset = FindAccentPreset(accentId);
+            if (preset == null || preset.IsAuto)
+            {
+                if (preset == null && !string.IsNullOrWhiteSpace(accentId) &&
+                    !string.Equals(accentId, "Auto", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new ResolvedAccentColors(accentId, accentId, accentId);
+                }
+
+                string textHex = palette.DefaultAccentTextHex;
+                if (strongContrast && palette.IsLight)
+                {
+                    AccentPreset? match = FindAccentPreset(palette.DefaultAccentHex);
+                    if (match != null && !match.IsAuto) textHex = match.LightStrongTextHex;
+                }
+                return new ResolvedAccentColors(palette.DefaultAccentHex, textHex, palette.DefaultAccentHex);
+            }
+
+            if (palette.IsLight)
+            {
+                return new ResolvedAccentColors(
+                    preset.LightTrackHex,
+                    strongContrast ? preset.LightStrongTextHex : preset.LightTextHex,
+                    preset.SwatchHex);
+            }
+
+            return new ResolvedAccentColors(
+                preset.DarkTrackHex,
+                strongContrast ? preset.DarkStrongTextHex : preset.DarkTextHex,
+                preset.DarkTrackHex);
+        }
 
         public static WidgetThemePalette Resolve(string? id)
         {

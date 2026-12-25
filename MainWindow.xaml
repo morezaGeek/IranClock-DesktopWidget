@@ -316,12 +316,12 @@
                                 <Ellipse Width="13" Height="13">
                                     <Ellipse.Fill>
                                         <RadialGradientBrush>
-                                            <GradientStop Color="#6634D399" Offset="0" />
-                                            <GradientStop Color="#0034D399" Offset="1" />
+                                            <GradientStop x:Name="LiveDotHaloInner" Color="#6634D399" Offset="0" />
+                                            <GradientStop x:Name="LiveDotHaloOuter" Color="#0034D399" Offset="1" />
                                         </RadialGradientBrush>
                                     </Ellipse.Fill>
                                 </Ellipse>
-                                <Ellipse Width="6.5" Height="6.5" Fill="#34D399" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Ellipse x:Name="LivePulseDot" Width="6.5" Height="6.5" Fill="#34D399" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Grid>
                             <TextBlock Text="TEHRAN · IRAN"
                                        FontSize="11"
@@ -502,7 +502,7 @@
                                           VerticalAlignment="Center"
                                           Margin="0,0,7,0" />
                                     <TextBlock x:Name="UpdateBannerTitle"
-                                               Text="Update Available · v1.2.2"
+                                               Text="Update Available · v1.3.0"
                                                FontSize="11.5"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource PrimaryTextBrush}"

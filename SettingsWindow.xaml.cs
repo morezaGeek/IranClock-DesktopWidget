@@ -235,8 +235,8 @@ namespace TehranWidget
                     SwatchTopHex = t.SwatchTopHex,
                     SwatchBottomHex = t.SwatchBottomHex,
                     AccentHex = t.DefaultAccentHex,
-                    TitleColor = t.IsLight ? "#0F172A" : "#F1F5F9",
-                    BorderColor = selected ? "#38BDF8" : (t.IsLight ? "#6694A3B8" : "#22FFFFFF"),
+                    TitleColor = t.IsLight ? t.PrimaryTextHex : "#F8FAFC",
+                    BorderColor = selected ? "#38BDF8" : (t.IsLight ? "#7794A3B8" : "#34FFFFFF"),
                     SelectedVisibility = selected ? Visibility.Visible : Visibility.Collapsed
                 });
             }
@@ -245,17 +245,17 @@ namespace TehranWidget
 
         private void RefreshAccentChips()
         {
-            string activeAccent = string.IsNullOrWhiteSpace(_settings.AccentColor) ? "Auto" : _settings.AccentColor;
+            string activeAccentId = ThemeCatalog.FindAccentPreset(_settings.AccentColor)?.Id ?? "Auto";
             var list = new List<AccentChipVm>(ThemeCatalog.AccentPresets.Count);
             foreach (AccentPreset p in ThemeCatalog.AccentPresets)
             {
-                bool selected = string.Equals(p.Id, activeAccent, StringComparison.OrdinalIgnoreCase);
+                bool selected = string.Equals(p.Id, activeAccentId, StringComparison.OrdinalIgnoreCase);
                 list.Add(new AccentChipVm
                 {
                     Id = p.Id,
                     Label = p.Label,
                     SwatchHex = p.SwatchHex,
-                    RingBrush = selected ? "#FFFFFF" : "#26FFFFFF",
+                    RingBrush = selected ? "#FFFFFF" : "#30FFFFFF",
                     AutoLabelVisibility = p.IsAuto ? Visibility.Visible : Visibility.Collapsed
                 });
             }

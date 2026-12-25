@@ -15,17 +15,21 @@ A lightweight, native Windows 11 desktop widget & taskbar clock displaying live 
 
 ## Visual Tour
 
-### Theme Studio (8 Curated Themes + Live Opacity & Accent Colors)
+### Theme Studio (12 Curated Themes + High-Contrast Accents)
 
-| Obsidian Glass | Amethyst | Frosted Light |
+<p align="center">
+  <img src="docs/screenshots/theme-gallery.png" alt="IranClock&DesktopWidget 12-Theme Studio Showcase" width="94%" />
+</p>
+
+| Obsidian Glass | Arctic Ice + Forest Emerald | Settings & 12-Theme Studio |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/theme-obsidian.png" alt="Obsidian Theme" width="260" /> | <img src="docs/screenshots/theme-amethyst.png" alt="Amethyst Theme" width="260" /> | <img src="docs/screenshots/theme-frosted-light.png" alt="Frosted Light Theme" width="260" /> |
+| <img src="docs/screenshots/theme-obsidian.png" alt="Obsidian Theme" width="250" /> | <img src="docs/screenshots/theme-frosted-light.png" alt="Arctic Ice + Forest Emerald" width="250" /> | <img src="docs/screenshots/settings-studio.png" alt="Settings & 12-Theme Studio" width="250" /> |
 
-### Compact Mode, Settings & Built-in Auto-Updater
+### Compact Mode, Built-in Auto-Updater & Installer
 
-| Compact Mode (`Show Weather` Toggle) | Movable Settings & Theme Studio | Auto-Update Banner & Installer |
+| Compact Mode (`Show Weather` Toggle) | Auto-Update Banner | Windows Installer |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/widget-compact.png" alt="Compact Clock Widget" width="260" /> | <img src="docs/screenshots/settings-studio.png" alt="Settings & Theme Studio" width="260" /> | <img src="docs/screenshots/auto-update-banner.png" alt="Update Available Banner" width="240" /><br/><img src="docs/screenshots/installer.png" alt="Windows Installer" width="240" /> |
+| <img src="docs/screenshots/widget-compact.png" alt="Compact Clock Widget" width="250" /> | <img src="docs/screenshots/auto-update-banner.png" alt="Update Available Banner" width="250" /> | <img src="docs/screenshots/installer.png" alt="Windows Installer" width="260" /> |
 
 ---
 
@@ -39,7 +43,7 @@ A lightweight, native Windows 11 desktop widget & taskbar clock displaying live 
   - **Left of Tray Icons (`Auto-Follow`):** Tracks `TrayNotifyWnd` geometry automatically as tray apps open or close.
   - **Left-Click Integration:** Clicking the Tray Clock toggles Windows 11's native **Notification Center & Calendar** (`Win + N`), right-click opens widget controls, middle-click brings up the desktop card.
 - **Collapsible 5-Day Forecast & Global City Picker:** Toggle the weather panel on/off or fold the 5-day forecast into a compact single-line summary (`Sat–Wed · -4° / 8°`). Defaults to **Tehran, Iran**, with 30 built-in cities plus live worldwide city search (Open-Meteo).
-- **Theme Studio, Contrast & Font Picker:** 8 curated themes (`Obsidian`, `Amethyst`, `Emerald`, `Warm Amber`, `Rose Velvet`, `Frosted Light`, `Nordic Slate`, `Clear Glass`), live Glass Opacity slider (`45%–100%`), custom Accent Color chips, **Text Contrast (`Default` / `Strong`)**, and **Font Selector** (defaults to **`Roboto`**, plus `Segoe UI Variable`, `Bahnschrift`, `Segoe UI`, `Calibri`, `Cascadia Code`).
+- **12-Theme Studio, Contrast & Font Picker:** 12 genuinely distinct themes across **3 mood families** — **Dark & Glass** (`Obsidian`, `Graphite`, `Deep Ocean`, `Clear Glass`), **Rich Colored** (`Forest Pine`, `Royal Plum`, `Copper`, `Velvet Wine`), and **Light & Pastel** (`Arctic Ice`, `Warm Paper`, `Sage Mist`, `Soft Lilac`) — plus live Glass Opacity slider (`45%–100%`), 8 WCAG-calibrated **Accent Colors** (including deep Forest Emerald & Deep Teal with separate dark/light shades), **Text Contrast (`Default` / `Strong`)**, and **Font Selector** (defaults to **`Roboto`**).
 - **Ultra-Low CPU Footprint (`~0.02%–0.15%`):** Minute-boundary aligned timer when seconds are hidden, `BitmapCache` shadow isolation, and zero-exception native telemetry polling.
 - **Task Manager & Auto-Boot:** Always listed cleanly under **Task Manager → Apps**, with 1-click **Start Automatically with Windows**.
 - **Built-in Hourly GitHub Auto-Updater:** Checks `releases/latest` at startup and automatically **every 1 hour**, displays a clickable **`Update Available`** banner directly on the main widget card, verifies `SHA256SUMS.txt`, silently updates via `IranClockDesktopWidgetSetup.exe`, and relaunches automatically.
@@ -57,9 +61,9 @@ Version numbers are controlled from the single `VERSION` file:
 
 ### Option A — 1-Command Local Publish (`gh` CLI)
 ```powershell
-.\scripts\publish-release.ps1 -NewVersion 1.3.0
+.\scripts\publish-release.ps1 -NewVersion 1.4.0
 ```
-This builds `IranClockDesktopWidgetSetup.exe`, bumps `VERSION`, commits & tags `v1.3.0`, pushes to GitHub, and creates the GitHub Release with `SHA256SUMS.txt`.
+This builds `IranClockDesktopWidgetSetup.exe`, bumps `VERSION`, commits & tags `v1.4.0`, pushes to GitHub, and creates the GitHub Release with `SHA256SUMS.txt`.
 
 ### Option B — Automated GitHub Actions CI/CD
 A ready-to-use workflow is included in `scripts/release.workflow.yml`. Copy it to `.github/workflows/release.yml` (requires the GitHub `workflow` token scope: `gh auth refresh -s workflow`), and any push updating `VERSION` will build and publish the release automatically on `windows-latest`.

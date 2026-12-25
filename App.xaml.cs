@@ -67,6 +67,12 @@ namespace TehranWidget
                 return;
             }
 
+            if (e.Args.Length >= 2 && string.Equals(e.Args[0], "--render-themes", StringComparison.OrdinalIgnoreCase))
+            {
+                await RunThemeShowcaseRenderAsync(e.Args[1]);
+                return;
+            }
+
             if (e.Args.Length >= 1 && string.Equals(e.Args[0], "--bench-cpu", StringComparison.OrdinalIgnoreCase))
             {
                 string? outFile = e.Args.Length >= 2 ? e.Args[1] : null;
@@ -260,6 +266,137 @@ namespace TehranWidget
             {
                 Console.Error.WriteLine(ex.ToString());
                 Shutdown(1);
+            }
+        }
+
+        private async Task RunThemeShowcaseRenderAsync(string outDir)
+        {
+            try
+            {
+                Directory.CreateDirectory(outDir);
+                var clockService = new TehranClockService();
+                var weatherService = new WeatherService(clockService);
+                var geocodingService = new GeocodingService();
+                var settingsService = new SettingsService();
+                var updateService = new UpdateService();
+                var settings = new WidgetSettings
+                {
+                    ShowWeather = true,
+                    ShowHardware = true,
+                    ShowSeconds = false,
+                    ShowTrayClockBar = true,
+                    TrayPlacementMode = "OverClock",
+                    Theme = "FrostedLight",
+                    AccentColor = "#059669",
+                    GlassOpacity = 0.94,
+                    TextContrast = "Strong",
+                    FontId = "Roboto",
+                    ForecastCollapsed = true
+                };
+
+                var window = new MainWindow(clockService, weatherService, geocodingService, settingsService, settings, previewMode: true)
+                {
+                    ShowActivated = false,
+                    Left = 40,
+                    Top = 40
+                };
+                MainWindow = window;
+                window.Show();
+
+                await window.LoadWeatherForPreviewAsync(TimeSpan.FromSeconds(12));
+                HardwareSnapshot liveSnap = await window.SampleHardwareForPreviewAsync();
+
+                // 1. Arctic Ice + new deep Forest Emerald green accent (direct comparison to user's screenshot!)
+                await FlushLayoutAsync();
+                RenderElementToPng(window.OuterCaptureGrid, Path.Combine(outDir, "theme_arctic_forest_green.png"), 144.0);
+
+                // 2. Render 8 distinct themes for a side-by-side contact sheet (4 rich colored + 4 light/pastel)
+                string[] showcaseIds =
+                {
+                    "DeepOcean", "Emerald", "Amethyst", "Amber",
+                    "Rose", "WarmCream", "SageMist", "LavenderCloud"
+                };
+                var cardPngs = new byte[showcaseIds.Length][];
+                for (int i = 0; i < showcaseIds.Length; i++)
+                {
+                    window.SetThemeForPreview(showcaseIds[i], opacity: 0.94, accent: "Auto");
+                    window.SetAppearanceForPreview("Strong", "Roboto", forecastCollapsed: true);
+                    await FlushLayoutAsync();
+                    cardPngs[i] = RenderElementToPngBytes(window.OuterCaptureGrid, 120.0);
+                }
+                BuildThemeContactSheet(cardPngs, Path.Combine(outDir, "theme_gallery_8.png"));
+
+                // 3. New 12-theme Settings Studio
+                settings.Theme = "Emerald";
+                settings.AccentColor = "#059669";
+                settings.TextContrast = "Strong";
+                settings.FontId = "Roboto";
+                var settingsWin = new SettingsWindow(settings, geocodingService, updateService, null, liveSnap)
+                {
+                    ShowActivated = false,
+                    Left = 520,
+                    Top = 40
+                };
+                settingsWin.Show();
+                await FlushLayoutAsync();
+                settingsWin.SettingsScrollViewer.ScrollToTop();
+                await FlushLayoutAsync();
+                RenderElementToPng(settingsWin.SettingsRootGrid, Path.Combine(outDir, "theme_settings_12.png"), 168.0);
+                settingsWin.Close();
+
+                window.Close();
+                Shutdown(0);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex.ToString());
+                Shutdown(1);
+            }
+        }
+
+        private static void BuildThemeContactSheet(byte[][] pngs, string outPath)
+        {
+            var imgs = new Drawing.Image[pngs.Length];
+            for (int i = 0; i < pngs.Length; i++)
+            {
+                imgs[i] = Drawing.Image.FromStream(new MemoryStream(pngs[i]));
+            }
+            try
+            {
+                int cols = 4;
+                int rows = 2;
+                int pad = 24;
+                int cellW = imgs[0].Width;
+                int cellH = imgs[0].Height;
+                int totalW = cols * cellW + (cols + 1) * pad;
+                int totalH = rows * cellH + (rows + 1) * pad;
+
+                using var canvas = new Drawing.Bitmap(totalW, totalH, DrawingImaging.PixelFormat.Format32bppArgb);
+                using var g = Drawing.Graphics.FromImage(canvas);
+                g.InterpolationMode = Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.SmoothingMode = Drawing2D.SmoothingMode.HighQuality;
+                using (var bg = new Drawing2D.LinearGradientBrush(
+                    new Drawing.Point(0, 0),
+                    new Drawing.Point(totalW, totalH),
+                    Drawing.Color.FromArgb(255, 22, 34, 58),
+                    Drawing.Color.FromArgb(255, 11, 17, 32)))
+                {
+                    g.FillRectangle(bg, 0, 0, totalW, totalH);
+                }
+
+                for (int i = 0; i < imgs.Length; i++)
+                {
+                    int r = i / cols;
+                    int c = i % cols;
+                    int x = pad + c * (cellW + pad);
+                    int y = pad + r * (cellH + pad);
+                    g.DrawImage(imgs[i], x, y, cellW, cellH);
+                }
+                canvas.Save(outPath, DrawingImaging.ImageFormat.Png);
+            }
+            finally
+            {
+                foreach (var im in imgs) im.Dispose();
             }
         }
 

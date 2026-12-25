@@ -420,13 +420,13 @@ namespace TehranWidget
         {
             _lastWeatherSnapshot = snapshot;
             CurrentWeatherIcon.IconKind = snapshot.IconKind;
-            CurrentTempText.Text = $"{Math.Round(snapshot.CurrentTempC):0}°";
+            CurrentTempText.Text = $"{(int)Math.Round(snapshot.CurrentTempC)}°";
             CurrentConditionText.Text = snapshot.ConditionText;
-            TodayHighText.Text = $"{Math.Round(snapshot.TodayHighC):0}°";
-            TodayLowText.Text = $"{Math.Round(snapshot.TodayLowC):0}°";
-            FeelsLikeText.Text = $"{Math.Round(snapshot.ApparentTempC):0}°";
+            TodayHighText.Text = $"{(int)Math.Round(snapshot.TodayHighC)}°";
+            TodayLowText.Text = $"{(int)Math.Round(snapshot.TodayLowC)}°";
+            FeelsLikeText.Text = $"{(int)Math.Round(snapshot.ApparentTempC)}°";
             HumidityText.Text = $"{snapshot.HumidityPercent}%";
-            WindText.Text = $"{Math.Round(snapshot.WindSpeedKmh):0} km/h";
+            WindText.Text = $"{(int)Math.Round(snapshot.WindSpeedKmh)} km/h";
 
             ForecastList.ItemsSource = snapshot.NextFiveDays;
             UpdateForecastSummary();
@@ -453,10 +453,10 @@ namespace TehranWidget
 
         private void UpdateHardwareSwitchColors(WidgetThemePalette palette)
         {
-            Color accent = ResolveAccentColor(palette);
+            Color accent = ResolveAccentTrackColor(palette);
             if (_settings.ShowHardware)
             {
-                HardwareSwitchTrack.Background = new SolidColorBrush(Color.FromArgb(220, accent.R, accent.G, accent.B));
+                HardwareSwitchTrack.Background = new SolidColorBrush(Color.FromArgb(palette.IsLight ? (byte)242 : (byte)228, accent.R, accent.G, accent.B));
                 HardwareSwitchTrack.BorderBrush = new SolidColorBrush(accent);
                 HardwareSwitchThumb.Fill = Brushes.White;
                 HardwareSwitchThumb.HorizontalAlignment = HorizontalAlignment.Right;
@@ -651,26 +651,26 @@ namespace TehranWidget
 
         private static Color GetLoadColor(double percent, bool isLightTheme)
         {
-            if (percent < 35.0) return isLightTheme ? Color.FromRgb(2, 132, 199) : Color.FromRgb(56, 189, 248);
-            if (percent < 65.0) return isLightTheme ? Color.FromRgb(5, 150, 105) : Color.FromRgb(52, 211, 153);
-            if (percent < 85.0) return isLightTheme ? Color.FromRgb(217, 119, 6) : Color.FromRgb(251, 191, 36);
-            return isLightTheme ? Color.FromRgb(220, 38, 38) : Color.FromRgb(251, 113, 133);
+            if (percent < 35.0) return isLightTheme ? Color.FromRgb(3, 105, 161) : Color.FromRgb(56, 189, 248);
+            if (percent < 65.0) return isLightTheme ? Color.FromRgb(4, 120, 87) : Color.FromRgb(52, 211, 153);
+            if (percent < 85.0) return isLightTheme ? Color.FromRgb(180, 83, 9) : Color.FromRgb(251, 191, 36);
+            return isLightTheme ? Color.FromRgb(185, 28, 28) : Color.FromRgb(251, 113, 133);
         }
 
         private static Color GetThermalColor(double tempC, bool isLightTheme)
         {
-            if (tempC < 52.0) return isLightTheme ? Color.FromRgb(2, 132, 199) : Color.FromRgb(56, 189, 248);
-            if (tempC < 68.0) return isLightTheme ? Color.FromRgb(5, 150, 105) : Color.FromRgb(52, 211, 153);
-            if (tempC < 82.0) return isLightTheme ? Color.FromRgb(217, 119, 6) : Color.FromRgb(251, 191, 36);
-            return isLightTheme ? Color.FromRgb(220, 38, 38) : Color.FromRgb(251, 113, 133);
+            if (tempC < 52.0) return isLightTheme ? Color.FromRgb(3, 105, 161) : Color.FromRgb(56, 189, 248);
+            if (tempC < 68.0) return isLightTheme ? Color.FromRgb(4, 120, 87) : Color.FromRgb(52, 211, 153);
+            if (tempC < 82.0) return isLightTheme ? Color.FromRgb(180, 83, 9) : Color.FromRgb(251, 191, 36);
+            return isLightTheme ? Color.FromRgb(185, 28, 28) : Color.FromRgb(251, 113, 133);
         }
 
         private void UpdateWeatherSwitchColors(WidgetThemePalette palette)
         {
-            Color accent = ResolveAccentColor(palette);
+            Color accent = ResolveAccentTrackColor(palette);
             if (_settings.ShowWeather)
             {
-                WeatherSwitchTrack.Background = new SolidColorBrush(Color.FromArgb(220, accent.R, accent.G, accent.B));
+                WeatherSwitchTrack.Background = new SolidColorBrush(Color.FromArgb(palette.IsLight ? (byte)242 : (byte)228, accent.R, accent.G, accent.B));
                 WeatherSwitchTrack.BorderBrush = new SolidColorBrush(accent);
                 WeatherSwitchThumb.Fill = Brushes.White;
                 WeatherSwitchThumb.HorizontalAlignment = HorizontalAlignment.Right;
@@ -695,13 +695,10 @@ namespace TehranWidget
                 : $"{_settings.CityName}, {_settings.CityCountry}";
         }
 
-        private Color ResolveAccentColor(WidgetThemePalette palette)
+        private Color ResolveAccentTrackColor(WidgetThemePalette palette)
         {
-            string hex = string.IsNullOrWhiteSpace(_settings.AccentColor) ||
-                         string.Equals(_settings.AccentColor, "Auto", StringComparison.OrdinalIgnoreCase)
-                ? palette.DefaultAccentHex
-                : _settings.AccentColor;
-            return ParseColor(hex, palette.DefaultAccentHex);
+            ResolvedAccentColors resolved = ThemeCatalog.ResolveAccent(palette, _settings.AccentColor, IsStrongContrast);
+            return ParseColor(resolved.TrackHex, palette.DefaultAccentHex);
         }
 
         private void ApplyThemeAndAccent()
@@ -728,16 +725,15 @@ namespace TehranWidget
             RimMidStop.Color = ParseColor(palette.BorderMidHex, "#16FFFFFF");
             RimBottomStop.Color = ParseColor(palette.BorderBottomHex, "#0BFFFFFF");
 
-            Color accent = ResolveAccentColor(palette);
             bool strong = IsStrongContrast;
-            Color accentText = palette.IsLight
-                ? DarkenColor(accent, strong ? 0.58 : 0.72)
-                : LightenColor(accent, strong ? 0.5 : 0.35);
+            ResolvedAccentColors resolvedAccent = ThemeCatalog.ResolveAccent(palette, _settings.AccentColor, strong);
+            Color accent = ParseColor(resolvedAccent.TrackHex, palette.DefaultAccentHex);
+            Color accentText = ParseColor(resolvedAccent.TextHex, palette.DefaultAccentTextHex);
             Color accentPillBg = Color.FromArgb(
-                palette.IsLight ? (byte)(strong ? 44 : 32) : (byte)(strong ? 40 : 28),
+                palette.IsLight ? (byte)(strong ? 36 : 26) : (byte)(strong ? 44 : 32),
                 accent.R, accent.G, accent.B);
             Color accentPillBorder = Color.FromArgb(
-                palette.IsLight ? (byte)(strong ? 120 : 85) : (byte)(strong ? 110 : 64),
+                palette.IsLight ? (byte)(strong ? 115 : 85) : (byte)(strong ? 120 : 78),
                 accent.R, accent.G, accent.B);
 
             Color primary = ParseColor(palette.PrimaryTextHex, "#FFFFFF");
@@ -795,10 +791,14 @@ namespace TehranWidget
             ApplyFontFamily();
             Resources["PrecipBrush"] = new SolidColorBrush(accent);
 
-            Color updateGreen = palette.IsLight ? Color.FromRgb(5, 150, 105) : Color.FromRgb(52, 211, 153);
+            Color updateGreen = palette.IsLight ? Color.FromRgb(4, 120, 87) : Color.FromRgb(52, 211, 153);
             var updateGreenBrush = new SolidColorBrush(updateGreen);
             UpdateBannerIcon.Stroke = updateGreenBrush;
             UpdateActionBadgeText.Foreground = updateGreenBrush;
+
+            LivePulseDot.Fill = updateGreenBrush;
+            LiveDotHaloInner.Color = Color.FromArgb(100, updateGreen.R, updateGreen.G, updateGreen.B);
+            LiveDotHaloOuter.Color = Color.FromArgb(0, updateGreen.R, updateGreen.G, updateGreen.B);
 
             UpdateWeatherSwitchColors(palette);
             UpdateHardwareSwitchColors(palette);
@@ -816,8 +816,8 @@ namespace TehranWidget
 
             if (customAccent)
             {
-                Color accent = ResolveAccentColor(palette);
-                PrimaryGlowStop.Color = accent;
+                ResolvedAccentColors resolved = ThemeCatalog.ResolveAccent(palette, _settings.AccentColor, IsStrongContrast);
+                PrimaryGlowStop.Color = ParseColor(resolved.GlowHex, palette.DefaultGlowPrimaryHex);
                 SecondaryGlowStop.Color = ParseColor(palette.DefaultGlowSecondaryHex, "#1D4ED8");
             }
             else if (_settings.ShowWeather && _lastWeatherSnapshot != null && !palette.IsLight)
@@ -974,7 +974,7 @@ namespace TehranWidget
             MenuLockPosition.IsChecked = _settings.LockPosition;
             MenuStartup.IsChecked = startup;
 
-            Color accent = ResolveAccentColor(ThemeCatalog.Resolve(_settings.Theme));
+            Color accent = ResolveAccentTrackColor(ThemeCatalog.Resolve(_settings.Theme));
             PinIconPath.Fill = _settings.LayerMode == "Topmost"
                 ? new SolidColorBrush(accent)
                 : Brushes.Transparent;
