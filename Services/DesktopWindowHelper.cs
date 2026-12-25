@@ -153,6 +153,47 @@ namespace TehranWidget.Services
             }
         }
 
+        public static (bool Ok, IntPtr TaskbarHwnd, int RelXPx, int RelYPx, int WidthPx, int HeightPx) CalculateTaskbarRelativeRectPx(
+            string placementMode, double barWidthDip, double barHeightDip, double dpiScaleX, double dpiScaleY, int offsetX)
+        {
+            IntPtr taskbarHwnd = FindWindow("Shell_TrayWnd", null);
+            if (taskbarHwnd == IntPtr.Zero || !GetWindowRect(taskbarHwnd, out RECT tbRect))
+            {
+                return (false, IntPtr.Zero, 0, 0, 0, 0);
+            }
+
+            int tbWidthPx = Math.Max(1, tbRect.Right - tbRect.Left);
+            int tbHeightPx = Math.Max(1, tbRect.Bottom - tbRect.Top);
+            int wPx = Math.Max(1, (int)Math.Round(barWidthDip * dpiScaleX));
+            int hPx = Math.Min(tbHeightPx, Math.Max(1, (int)Math.Round(barHeightDip * dpiScaleY)));
+            int relYPx = Math.Max(0, (tbHeightPx - hPx) / 2);
+            int offsetPx = (int)Math.Round(offsetX * dpiScaleX);
+
+            int relXPx;
+            if (string.Equals(placementMode, "LeftOfTray", StringComparison.OrdinalIgnoreCase))
+            {
+                IntPtr trayNotifyHwnd = FindWindowEx(taskbarHwnd, IntPtr.Zero, "TrayNotifyWnd", null);
+                int trayLeftRelPx = (trayNotifyHwnd != IntPtr.Zero && GetWindowRect(trayNotifyHwnd, out RECT tnRect))
+                    ? (tnRect.Left - tbRect.Left)
+                    : tbWidthPx - (int)Math.Round(160.0 * dpiScaleX);
+                int gapPx = (int)Math.Round(6.0 * dpiScaleX);
+                relXPx = trayLeftRelPx - wPx - gapPx + offsetPx;
+            }
+            else
+            {
+                int marginRightPx = (int)Math.Round(8.0 * dpiScaleX);
+                relXPx = tbWidthPx - wPx - marginRightPx + offsetPx;
+            }
+
+            int minX = 4;
+            int maxX = tbWidthPx - wPx - 2;
+            if (maxX >= minX)
+            {
+                relXPx = Math.Max(minX, Math.Min(maxX, relXPx));
+            }
+            return (true, taskbarHwnd, relXPx, relYPx, wPx, hPx);
+        }
+
         public static (double LeftDip, double TopDip) CalculateTrayClockPosition(
             string placementMode, double barWidthDip, double barHeightDip, double dpiScaleX, double dpiScaleY, int offsetX)
         {
@@ -341,7 +382,7 @@ namespace TehranWidget.Services
                 const uint GW_HWNDPREV = 3;
                 IntPtr cur = GetWindow(windowHwnd, GW_HWNDPREV);
                 int steps = 0;
-                while (cur != IntPtr.Zero && steps < 40)
+                while (cur != IntPtr.Zero && steps < 200)
                 {
                     if (cur == taskbarHwnd) return true;
                     cur = GetWindow(cur, GW_HWNDPREV);
@@ -432,6 +473,8 @@ namespace TehranWidget.Services
         private bool _elevatedForShowDesktop;
         private bool _contextMenuOpen;
         private bool _deferBottomUntilFocusLost = true;
+
+        public event Action? TaskbarRestarted;
 
         public DesktopLayerManager(Window window)
         {
@@ -567,6 +610,7 @@ namespace TehranWidget.Services
             if (_taskbarCreatedMsg != 0 && (uint)msg == _taskbarCreatedMsg)
             {
                 TaskbarListHelper.SetTaskbarTabVisibility(_hwnd, _showInTaskbarButton);
+                TaskbarRestarted?.Invoke();
                 return IntPtr.Zero;
             }
 

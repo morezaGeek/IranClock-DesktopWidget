@@ -14,6 +14,15 @@ namespace TehranWidget
 {
     public partial class TrayClockBarWindow : Window
     {
+        private const int GWL_STYLE = -16;
+        private const int GWL_EXSTYLE = -20;
+        private const long WS_POPUP = 0x80000000L;
+        private const long WS_CHILD = 0x40000000L;
+        private const long WS_CLIPSIBLINGS = 0x04000000L;
+        private const long WS_EX_TOPMOST = 0x00000008L;
+
+        private const int WM_MOUSEACTIVATE = 0x0021;
+        private const int MA_NOACTIVATE = 3;
         private const int WM_WINDOWPOSCHANGING = 0x0046;
         private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
         private const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
@@ -22,6 +31,9 @@ namespace TehranWidget
         private const uint SWP_NOMOVE = 0x0002;
         private const uint SWP_NOZORDER = 0x0004;
         private const uint SWP_NOACTIVATE = 0x0010;
+        private const uint SWP_FRAMECHANGED = 0x0020;
+        private const uint SWP_SHOWWINDOW = 0x0040;
+        private static readonly IntPtr HWND_TOP = IntPtr.Zero;
         private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
 
         private readonly TehranClockService _clockService;
@@ -35,6 +47,13 @@ namespace TehranWidget
         private IntPtr _trayLocHook;
         private WinEventDelegate? _fgDelegate;
         private WinEventDelegate? _trayLocDelegate;
+
+        private bool _isDockedInTaskbar;
+        private IntPtr _dockedTaskbarHwnd;
+        private int _lastDockX = int.MinValue;
+        private int _lastDockY = int.MinValue;
+        private int _lastDockW = int.MinValue;
+        private int _lastDockH = int.MinValue;
 
         private string _placementMode = "OverClock";
         private int _offsetX;
@@ -60,7 +79,7 @@ namespace TehranWidget
             _mainWindowHwnd = mainWindowHwnd;
             _previewMode = previewMode;
 
-            // Zero-allocation Z-order & tray-position guard timer
+            // Lightweight Z-order & tray-position guard timer
             _guardTimer = new DispatcherTimer(DispatcherPriority.Background)
             {
                 Interval = TimeSpan.FromMilliseconds(600)
@@ -68,6 +87,7 @@ namespace TehranWidget
             _guardTimer.Tick += (_, _) => RunLightweightGuardTick();
 
             SourceInitialized += OnSourceInitialized;
+            Closing += OnClosing;
             Closed += OnClosed;
         }
 
@@ -79,7 +99,13 @@ namespace TehranWidget
             _hwndSource?.AddHook(WndProcHook);
 
             ApplyPlacementStyle(_placementMode);
-            RepositionOnTaskbar();
+
+            if (!_previewMode)
+            {
+                TryDockIntoTaskbar();
+            }
+
+            RepositionOnTaskbar(force: true);
 
             if (!_previewMode)
             {
@@ -100,7 +126,53 @@ namespace TehranWidget
 
                 _guardTimer.Start();
                 SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
+                SystemEvents.UserPreferenceChanged += SystemEvents_UserPreferenceChanged;
             }
+        }
+
+        /// <summary>
+        /// Docks this window as a direct WS_CHILD of Shell_TrayWnd (above DesktopWindowContentBridge)
+        /// so it rides with the Windows 11 taskbar in Z-order even when Start Menu, Search, or
+        /// Notification Center are open, and automatically hides with the taskbar in fullscreen apps.
+        /// Falls back seamlessly to a top-level HWND_TOPMOST overlay if SetParent fails.
+        /// </summary>
+        private bool TryDockIntoTaskbar()
+        {
+            if (_previewMode || _hwnd == IntPtr.Zero) return false;
+
+            IntPtr taskbarHwnd = FindWindow("Shell_TrayWnd", null);
+            if (taskbarHwnd == IntPtr.Zero || !IsWindow(taskbarHwnd))
+            {
+                _isDockedInTaskbar = false;
+                _dockedTaskbarHwnd = IntPtr.Zero;
+                return false;
+            }
+
+            long origStyle = GetWindowLongPtr(_hwnd, GWL_STYLE).ToInt64();
+            long origExStyle = GetWindowLongPtr(_hwnd, GWL_EXSTYLE).ToInt64();
+
+            long childStyle = (origStyle & ~WS_POPUP) | WS_CHILD | WS_CLIPSIBLINGS;
+            long childExStyle = origExStyle & ~WS_EX_TOPMOST;
+
+            SetWindowLongPtr(_hwnd, GWL_STYLE, new IntPtr(childStyle));
+            SetWindowLongPtr(_hwnd, GWL_EXSTYLE, new IntPtr(childExStyle));
+
+            IntPtr prevParent = SetParent(_hwnd, taskbarHwnd);
+            if (prevParent == IntPtr.Zero && GetParent(_hwnd) != taskbarHwnd)
+            {
+                // Roll back to top-level overlay mode
+                SetWindowLongPtr(_hwnd, GWL_STYLE, new IntPtr(origStyle));
+                SetWindowLongPtr(_hwnd, GWL_EXSTYLE, new IntPtr(origExStyle));
+                _isDockedInTaskbar = false;
+                _dockedTaskbarHwnd = IntPtr.Zero;
+                return false;
+            }
+
+            _isDockedInTaskbar = true;
+            _dockedTaskbarHwnd = taskbarHwnd;
+            _lastDockX = _lastDockY = _lastDockW = _lastDockH = int.MinValue;
+            SizeToContent = SizeToContent.Manual;
+            return true;
         }
 
         public void ApplyPlacementMode(string placementMode, int offsetX)
@@ -121,7 +193,7 @@ namespace TehranWidget
                 }
             }
 
-            RepositionOnTaskbar();
+            RepositionOnTaskbar(force: true);
         }
 
         public void UpdateDisplay(DateTime tehranNow, bool use24Hour, string dateFormat, string placementMode, int offsetX)
@@ -200,17 +272,17 @@ namespace TehranWidget
                 return;
             }
 
-            if (sizeChanged && IsLoaded)
+            if (IsLoaded && (sizeChanged || Math.Abs(MeasureContentWidthDip() - Width) > 0.5))
             {
                 UpdateLayout();
-                RepositionOnTaskbar();
+                RepositionOnTaskbar(force: true);
             }
         }
 
         public void UpdateOffset(int offsetX)
         {
             _offsetX = offsetX;
-            RepositionOnTaskbar();
+            RepositionOnTaskbar(force: true);
         }
 
         private void ApplyPlacementStyle(string placementMode)
@@ -258,9 +330,16 @@ namespace TehranWidget
             }
         }
 
-        public void RepositionOnTaskbar()
+        private double MeasureContentWidthDip()
         {
-            if (_previewMode) return;
+            TrayPillBorder.Measure(new Size(double.PositiveInfinity, Height));
+            double desired = Math.Ceiling(TrayPillBorder.DesiredSize.Width);
+            return Math.Max(MinWidth, desired > 10 ? desired : (ActualWidth > 10 ? ActualWidth : MinWidth));
+        }
+
+        public void RepositionOnTaskbar(bool force = false)
+        {
+            if (_previewMode || _hwnd == IntPtr.Zero) return;
 
             double dpiX = 1.0;
             double dpiY = 1.0;
@@ -278,19 +357,73 @@ namespace TehranWidget
                 _lastTaskbarRightPx = tbRect.Right;
             }
 
-            double w = ActualWidth > 10 ? ActualWidth : MinWidth;
-            double h = ActualHeight > 10 ? ActualHeight : Height;
+            double wDip = MeasureContentWidthDip();
+            double hDip = Height;
+
+            if (_isDockedInTaskbar)
+            {
+                var calc = TaskbarGeometryHelper.CalculateTaskbarRelativeRectPx(
+                    _placementMode, wDip, hDip, dpiX, dpiY, _offsetX);
+                if (calc.Ok)
+                {
+                    if (calc.TaskbarHwnd != _dockedTaskbarHwnd || GetParent(_hwnd) != calc.TaskbarHwnd)
+                    {
+                        TryDockIntoTaskbar();
+                    }
+
+                    if (_isDockedInTaskbar)
+                    {
+                        if (Math.Abs(Width - wDip) > 0.5)
+                        {
+                            Width = wDip;
+                            UpdateLayout();
+                        }
+                        bool rectChanged = force ||
+                                           calc.RelXPx != _lastDockX ||
+                                           calc.RelYPx != _lastDockY ||
+                                           calc.WidthPx != _lastDockW ||
+                                           calc.HeightPx != _lastDockH;
+                        if (rectChanged)
+                        {
+                            _lastDockX = calc.RelXPx;
+                            _lastDockY = calc.RelYPx;
+                            _lastDockW = calc.WidthPx;
+                            _lastDockH = calc.HeightPx;
+                            SetWindowPos(
+                                _hwnd,
+                                HWND_TOP,
+                                calc.RelXPx,
+                                calc.RelYPx,
+                                calc.WidthPx,
+                                calc.HeightPx,
+                                SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+                        }
+                        else
+                        {
+                            EnsureAboveTaskbar();
+                        }
+                        return;
+                    }
+                }
+            }
+
+            // Fallback: top-level HWND_TOPMOST overlay
             (double leftDip, double topDip) = TaskbarGeometryHelper.CalculateTrayClockPosition(
-                _placementMode, w, h, dpiX, dpiY, _offsetX);
+                _placementMode, wDip, hDip, dpiX, dpiY, _offsetX);
             Left = leftDip;
             Top = topDip;
-
             EnsureAboveTaskbar();
         }
 
         private void EnsureAboveTaskbar()
         {
-            if (_hwnd != IntPtr.Zero && !_isHiddenForFullscreen && !_previewMode)
+            if (_hwnd == IntPtr.Zero || _previewMode) return;
+
+            if (_isDockedInTaskbar)
+            {
+                SetWindowPos(_hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+            else if (!_isHiddenForFullscreen)
             {
                 SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             }
@@ -300,6 +433,34 @@ namespace TehranWidget
         {
             if (_hwnd == IntPtr.Zero || _previewMode) return;
 
+            if (_isDockedInTaskbar)
+            {
+                IntPtr currentTaskbar = FindWindow("Shell_TrayWnd", null);
+                if (currentTaskbar != IntPtr.Zero &&
+                    (currentTaskbar != _dockedTaskbarHwnd || GetParent(_hwnd) != currentTaskbar))
+                {
+                    if (TryDockIntoTaskbar())
+                    {
+                        ApplyPlacementStyle(_placementMode);
+                        RepositionOnTaskbar(force: true);
+                    }
+                    return;
+                }
+
+                // Keep our child clock at the top of Shell_TrayWnd (above DesktopWindowContentBridge)
+                if (_dockedTaskbarHwnd != IntPtr.Zero && GetTopWindow(_dockedTaskbarHwnd) != _hwnd)
+                {
+                    EnsureAboveTaskbar();
+                }
+
+                if (_placementMode == "LeftOfTray")
+                {
+                    SyncPositionIfTrayRectChanged();
+                }
+                return;
+            }
+
+            // Fallback top-level mode guard
             bool fullscreen = TaskbarGeometryHelper.IsFullscreenAppActive(_mainWindowHwnd, _hwnd);
             if (fullscreen && !_isHiddenForFullscreen)
             {
@@ -312,7 +473,7 @@ namespace TehranWidget
             {
                 _isHiddenForFullscreen = false;
                 Show();
-                RepositionOnTaskbar();
+                RepositionOnTaskbar(force: true);
                 return;
             }
 
@@ -340,7 +501,7 @@ namespace TehranWidget
                     tnRect.Top != _lastTrayTopPx ||
                     tbRect.Right != _lastTaskbarRightPx)
                 {
-                    RepositionOnTaskbar();
+                    RepositionOnTaskbar(force: true);
                 }
             }
         }
@@ -384,7 +545,19 @@ namespace TehranWidget
 
         private void SystemEvents_DisplaySettingsChanged(object? sender, EventArgs e)
         {
-            Dispatcher.BeginInvoke(RepositionOnTaskbar);
+            Dispatcher.BeginInvoke(() =>
+            {
+                ApplyPlacementStyle(_placementMode);
+                RepositionOnTaskbar(force: true);
+            });
+        }
+
+        private void SystemEvents_UserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category == UserPreferenceCategory.General || e.Category == UserPreferenceCategory.Color)
+            {
+                Dispatcher.BeginInvoke(() => ApplyPlacementStyle(_placementMode));
+            }
         }
 
         private void OnForegroundChanged(
@@ -397,12 +570,28 @@ namespace TehranWidget
 
         private IntPtr WndProcHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
-            if (msg == WM_WINDOWPOSCHANGING && !_isHiddenForFullscreen && !_previewMode)
+            if (msg == WM_MOUSEACTIVATE && !_previewMode)
             {
-                WINDOWPOS wp = Marshal.PtrToStructure<WINDOWPOS>(lParam);
-                wp.hwndInsertAfter = HWND_TOPMOST;
-                wp.flags &= ~SWP_NOZORDER;
-                Marshal.StructureToPtr(wp, lParam, false);
+                handled = true;
+                return new IntPtr(MA_NOACTIVATE);
+            }
+
+            if (msg == WM_WINDOWPOSCHANGING && !_previewMode)
+            {
+                if (_isDockedInTaskbar)
+                {
+                    WINDOWPOS wp = Marshal.PtrToStructure<WINDOWPOS>(lParam);
+                    wp.hwndInsertAfter = HWND_TOP;
+                    wp.flags &= ~SWP_NOZORDER;
+                    Marshal.StructureToPtr(wp, lParam, false);
+                }
+                else if (!_isHiddenForFullscreen)
+                {
+                    WINDOWPOS wp = Marshal.PtrToStructure<WINDOWPOS>(lParam);
+                    wp.hwndInsertAfter = HWND_TOPMOST;
+                    wp.flags &= ~SWP_NOZORDER;
+                    Marshal.StructureToPtr(wp, lParam, false);
+                }
             }
             return IntPtr.Zero;
         }
@@ -442,6 +631,16 @@ namespace TehranWidget
         private void MenuHideBar_Click(object sender, RoutedEventArgs e) => HideTrayClockBarRequested?.Invoke();
         private void MenuExit_Click(object sender, RoutedEventArgs e) => ExitRequested?.Invoke();
 
+        private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+        {
+            if (_isDockedInTaskbar && _hwnd != IntPtr.Zero && IsWindow(_hwnd))
+            {
+                _isDockedInTaskbar = false;
+                _dockedTaskbarHwnd = IntPtr.Zero;
+                SetParent(_hwnd, IntPtr.Zero);
+            }
+        }
+
         private void OnClosed(object? sender, EventArgs e)
         {
             _guardTimer.Stop();
@@ -456,6 +655,7 @@ namespace TehranWidget
             if (!_previewMode)
             {
                 SystemEvents.DisplaySettingsChanged -= SystemEvents_DisplaySettingsChanged;
+                SystemEvents.UserPreferenceChanged -= SystemEvents_UserPreferenceChanged;
             }
         }
 
@@ -474,6 +674,39 @@ namespace TehranWidget
             public int cy;
             public uint flags;
         }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindow(string lpClassName, string? lpWindowName);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SetParent(IntPtr hWndChild, IntPtr hWndNewParent);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetParent(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetTopWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
+        private static extern IntPtr GetWindowLongPtr64(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW", SetLastError = true)]
+        private static extern int GetWindowLong32(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+        private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
+        private static extern int SetWindowLong32(IntPtr hWnd, int nIndex, int dwNewLong);
+
+        private static IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex) =>
+            IntPtr.Size == 8 ? GetWindowLongPtr64(hWnd, nIndex) : new IntPtr(GetWindowLong32(hWnd, nIndex));
+
+        private static IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong) =>
+            IntPtr.Size == 8 ? SetWindowLongPtr64(hWnd, nIndex, dwNewLong) : new IntPtr(SetWindowLong32(hWnd, nIndex, dwNewLong.ToInt32()));
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);

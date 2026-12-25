@@ -72,6 +72,20 @@ namespace TehranWidget
             _settings = settings;
             _previewMode = previewMode;
             _layerManager = new DesktopLayerManager(this);
+            _layerManager.TaskbarRestarted += async () =>
+            {
+                if (_previewMode || !_settings.ShowTrayClockBar) return;
+                await Task.Delay(500);
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (_trayClockBar != null)
+                    {
+                        try { _trayClockBar.Close(); } catch { }
+                        _trayClockBar = null;
+                    }
+                    SyncTrayClockBar();
+                });
+            };
 
             if (!previewMode)
             {
@@ -881,7 +895,7 @@ namespace TehranWidget
             {
                 _trayClockBar.FontFamily = family;
                 _trayClockBar.UpdateLayout();
-                _trayClockBar.RepositionOnTaskbar();
+                _trayClockBar.RepositionOnTaskbar(force: true);
             }
         }
 
@@ -903,6 +917,7 @@ namespace TehranWidget
                         ApplyAllSettingsLive();
                     };
                     _trayClockBar.ExitRequested += ExitApplication;
+                    _trayClockBar.Closed += (_, _) => _trayClockBar = null;
                     _trayClockBar.FontFamily = new System.Windows.Media.FontFamily(FontCatalog.Resolve(_settings.FontId).FamilyChain);
                     _trayClockBar.Show();
                 }
