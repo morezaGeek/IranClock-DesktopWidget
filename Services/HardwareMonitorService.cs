@@ -72,17 +72,21 @@ namespace TehranWidget.Services
             }
         }
 
-        public static bool TryRestartElevated()
+        public static bool TryRestartElevated(string? extraArgs = null)
         {
             try
             {
                 string? exePath = Environment.ProcessPath;
                 if (string.IsNullOrWhiteSpace(exePath)) return false;
 
+                string args = string.IsNullOrWhiteSpace(extraArgs)
+                    ? "--elevated-relaunch"
+                    : $"--elevated-relaunch {extraArgs.Trim()}";
+
                 Process.Start(new ProcessStartInfo
                 {
                     FileName = exePath,
-                    Arguments = "--elevated-relaunch",
+                    Arguments = args,
                     UseShellExecute = true,
                     Verb = "runas"
                 });

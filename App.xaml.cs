@@ -54,6 +54,33 @@ namespace TehranWidget
                 return;
             }
 
+            if (e.Args.Length >= 1 && string.Equals(e.Args[0], "--remove-elevated-startup", StringComparison.OrdinalIgnoreCase))
+            {
+                StartupManager.RemoveElevatedStartupInCurrentProcess();
+                Shutdown(0);
+                return;
+            }
+
+            if (e.Args.Length >= 1 && string.Equals(e.Args[0], "--test-task-xml", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    string exePath = Environment.ProcessPath ?? @"C:\Program Files\IranClockDesktopWidget\IranClockDesktopWidget.exe";
+                    string sid = System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value ?? "S-1-5-21-0-0-0-1001";
+                    string xml = StartupManager.BuildElevatedTaskXml(exePath, sid);
+                    var doc = new System.Xml.XmlDocument();
+                    doc.LoadXml(xml);
+                    Console.WriteLine("TASK_XML_OK");
+                    Shutdown(0);
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine(ex.ToString());
+                    Shutdown(1);
+                }
+                return;
+            }
+
             if (e.Args.Length >= 1 && string.Equals(e.Args[0], "--test-hardware", StringComparison.OrdinalIgnoreCase))
             {
                 string? outFile = e.Args.Length >= 2 ? e.Args[1] : null;
@@ -80,8 +107,9 @@ namespace TehranWidget
                 return;
             }
 
-            bool waitForPrevious = e.Args.Length >= 1 &&
-                                   string.Equals(e.Args[0], "--elevated-relaunch", StringComparison.OrdinalIgnoreCase);
+            bool waitForPrevious = Array.Exists(e.Args, a => string.Equals(a, "--elevated-relaunch", StringComparison.OrdinalIgnoreCase));
+            bool enableElevatedStartup = Array.Exists(e.Args, a => string.Equals(a, "--enable-elevated-startup", StringComparison.OrdinalIgnoreCase));
+            bool syncElevatedStartup = Array.Exists(e.Args, a => string.Equals(a, "--sync-elevated-startup", StringComparison.OrdinalIgnoreCase));
 
             bool createdNew = false;
             int attempts = waitForPrevious ? 20 : 1;
@@ -102,6 +130,14 @@ namespace TehranWidget
             {
                 Shutdown(0);
                 return;
+            }
+
+            if (HardwareMonitorService.CheckIsElevated())
+            {
+                if (enableElevatedStartup || (syncElevatedStartup && StartupManager.IsStartupEnabled()))
+                {
+                    StartupManager.RegisterElevatedStartupInCurrentProcess();
+                }
             }
 
             var clockService = new TehranClockService();

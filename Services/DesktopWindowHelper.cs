@@ -671,8 +671,11 @@ namespace TehranWidget.Services
         private const string RunRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppKeyName = "IranClockDesktopWidget";
         private const string LegacyAppKeyName = "TehranDesktopWidget";
+        public const string ScheduledTaskName = "IranClockDesktopWidget";
 
-        public static bool IsStartupEnabled()
+        private static bool? _cachedElevatedTaskExists;
+
+        public static bool IsRegistryStartupEnabled()
         {
             try
             {
@@ -688,7 +691,45 @@ namespace TehranWidget.Services
             }
         }
 
-        public static void SetStartupEnabled(bool enable)
+        public static bool IsElevatedStartupEnabled(bool forceRefresh = false)
+        {
+            if (!forceRefresh && _cachedElevatedTaskExists.HasValue)
+            {
+                return _cachedElevatedTaskExists.Value;
+            }
+
+            try
+            {
+                using var proc = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "schtasks.exe",
+                    Arguments = $"/Query /TN \"{ScheduledTaskName}\"",
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                });
+                if (proc != null && proc.WaitForExit(2500))
+                {
+                    _cachedElevatedTaskExists = proc.ExitCode == 0;
+                    return _cachedElevatedTaskExists.Value;
+                }
+            }
+            catch
+            {
+                // Ignore if schtasks is unavailable.
+            }
+
+            _cachedElevatedTaskExists = false;
+            return false;
+        }
+
+        public static bool IsStartupEnabled()
+        {
+            return IsElevatedStartupEnabled() || IsRegistryStartupEnabled();
+        }
+
+        public static void SetRegistryStartupEnabled(bool enable)
         {
             try
             {
@@ -715,6 +756,187 @@ namespace TehranWidget.Services
             {
                 // Ignore registry access failures.
             }
+        }
+
+        public static void SetStartupEnabled(bool enable)
+        {
+            if (enable)
+            {
+                if (!IsElevatedStartupEnabled())
+                {
+                    SetRegistryStartupEnabled(true);
+                }
+            }
+            else
+            {
+                SetRegistryStartupEnabled(false);
+                if (IsElevatedStartupEnabled())
+                {
+                    TryRemoveElevatedStartup(allowUacPrompt: true);
+                }
+            }
+        }
+
+        public static string BuildElevatedTaskXml(string exePath, string userSid)
+        {
+            string workDir = System.IO.Path.GetDirectoryName(exePath) ?? "";
+            string escapedExe = System.Security.SecurityElement.Escape(exePath) ?? exePath;
+            string escapedDir = System.Security.SecurityElement.Escape(workDir) ?? workDir;
+            string escapedSid = System.Security.SecurityElement.Escape(userSid) ?? userSid;
+
+            return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
+                   "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
+                   "  <RegistrationInfo>\r\n" +
+                   "    <Description>Starts IranClock&amp;DesktopWidget at logon with hardware sensor access (no UAC prompt).</Description>\r\n" +
+                   "  </RegistrationInfo>\r\n" +
+                   "  <Triggers>\r\n" +
+                   "    <LogonTrigger>\r\n" +
+                   "      <Enabled>true</Enabled>\r\n" +
+                   $"      <UserId>{escapedSid}</UserId>\r\n" +
+                   "    </LogonTrigger>\r\n" +
+                   "  </Triggers>\r\n" +
+                   "  <Principals>\r\n" +
+                   "    <Principal id=\"Author\">\r\n" +
+                   $"      <UserId>{escapedSid}</UserId>\r\n" +
+                   "      <LogonType>InteractiveToken</LogonType>\r\n" +
+                   "      <RunLevel>HighestAvailable</RunLevel>\r\n" +
+                   "    </Principal>\r\n" +
+                   "  </Principals>\r\n" +
+                   "  <Settings>\r\n" +
+                   "    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n" +
+                   "    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n" +
+                   "    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n" +
+                   "    <AllowHardTerminate>true</AllowHardTerminate>\r\n" +
+                   "    <StartWhenAvailable>true</StartWhenAvailable>\r\n" +
+                   "    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>\r\n" +
+                   "    <AllowStartOnDemand>true</AllowStartOnDemand>\r\n" +
+                   "    <Enabled>true</Enabled>\r\n" +
+                   "    <Hidden>false</Hidden>\r\n" +
+                   "    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n" +
+                   "    <Priority>7</Priority>\r\n" +
+                   "  </Settings>\r\n" +
+                   "  <Actions Context=\"Author\">\r\n" +
+                   "    <Exec>\r\n" +
+                   $"      <Command>{escapedExe}</Command>\r\n" +
+                   $"      <WorkingDirectory>{escapedDir}</WorkingDirectory>\r\n" +
+                   "    </Exec>\r\n" +
+                   "  </Actions>\r\n" +
+                   "</Task>\r\n";
+        }
+
+        /// <summary>
+        /// Registers the zero-UAC elevated logon task. Must be called from an elevated process.
+        /// Removes the duplicate HKCU Run key so Windows does not launch the widget twice.
+        /// </summary>
+        public static bool RegisterElevatedStartupInCurrentProcess()
+        {
+            try
+            {
+                string? exePath = Environment.ProcessPath;
+                if (string.IsNullOrWhiteSpace(exePath) || !System.IO.File.Exists(exePath)) return false;
+
+                string? userSid = System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value;
+                if (string.IsNullOrWhiteSpace(userSid)) return false;
+
+                string xml = BuildElevatedTaskXml(exePath, userSid);
+                string tempXml = System.IO.Path.Combine(
+                    System.IO.Path.GetTempPath(),
+                    $"IranClockTask_{Guid.NewGuid():N}.xml");
+
+                try
+                {
+                    System.IO.File.WriteAllText(tempXml, xml, Encoding.Unicode);
+                    using var proc = Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "schtasks.exe",
+                        Arguments = $"/Create /TN \"{ScheduledTaskName}\" /XML \"{tempXml}\" /F",
+                        CreateNoWindow = true,
+                        UseShellExecute = false,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true
+                    });
+                    if (proc != null && proc.WaitForExit(5000) && proc.ExitCode == 0)
+                    {
+                        // Remove non-elevated Run entry to prevent duplicate startup.
+                        SetRegistryStartupEnabled(false);
+                        _cachedElevatedTaskExists = true;
+                        return true;
+                    }
+                }
+                finally
+                {
+                    try { System.IO.File.Delete(tempXml); } catch { }
+                }
+            }
+            catch
+            {
+                // Ignore failures.
+            }
+
+            _cachedElevatedTaskExists = IsElevatedStartupEnabled(forceRefresh: true);
+            return _cachedElevatedTaskExists.Value;
+        }
+
+        public static bool RemoveElevatedStartupInCurrentProcess()
+        {
+            try
+            {
+                using var proc = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "schtasks.exe",
+                    Arguments = $"/Delete /TN \"{ScheduledTaskName}\" /F",
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                });
+                if (proc != null && proc.WaitForExit(5000))
+                {
+                    _cachedElevatedTaskExists = false;
+                    return proc.ExitCode == 0;
+                }
+            }
+            catch
+            {
+                // Ignore failures.
+            }
+
+            _cachedElevatedTaskExists = IsElevatedStartupEnabled(forceRefresh: true);
+            return !_cachedElevatedTaskExists.Value;
+        }
+
+        public static bool TryRemoveElevatedStartup(bool allowUacPrompt)
+        {
+            if (HardwareMonitorService.CheckIsElevated())
+            {
+                return RemoveElevatedStartupInCurrentProcess();
+            }
+
+            if (!allowUacPrompt) return false;
+
+            try
+            {
+                string? exePath = Environment.ProcessPath;
+                if (string.IsNullOrWhiteSpace(exePath)) return false;
+
+                using var proc = Process.Start(new ProcessStartInfo
+                {
+                    FileName = exePath,
+                    Arguments = "--remove-elevated-startup",
+                    UseShellExecute = true,
+                    Verb = "runas"
+                });
+                if (proc != null && proc.WaitForExit(8000))
+                {
+                    _cachedElevatedTaskExists = IsElevatedStartupEnabled(forceRefresh: true);
+                    return !_cachedElevatedTaskExists.Value;
+                }
+            }
+            catch
+            {
+                // User cancelled UAC or process failed.
+            }
+            return false;
         }
     }
 

@@ -1096,7 +1096,12 @@ namespace TehranWidget
             _settingsWindow.StartupToggled += enable =>
             {
                 StartupManager.SetStartupEnabled(enable);
+                _settingsWindow?.SyncStartupToggles();
                 SyncMenuAndTrayState();
+            };
+            _settingsWindow.ElevatedStartupToggled += enable =>
+            {
+                HandleElevatedStartupToggle(enable);
             };
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow.Show();
@@ -1426,7 +1431,9 @@ namespace TehranWidget
             }
         }
 
-        private void RequestRestartAsAdmin()
+        private void RequestRestartAsAdmin() => RequestRestartAsAdmin(extraArgs: "--sync-elevated-startup");
+
+        private void RequestRestartAsAdmin(string? extraArgs)
         {
             if (HardwareMonitorService.CheckIsElevated()) return;
 
@@ -1436,7 +1443,7 @@ namespace TehranWidget
                 app.ReleaseSingleInstanceMutex();
             }
 
-            if (HardwareMonitorService.TryRestartElevated())
+            if (HardwareMonitorService.TryRestartElevated(extraArgs))
             {
                 ExitApplication();
             }
@@ -1444,6 +1451,35 @@ namespace TehranWidget
             {
                 // User cancelled UAC; re-acquire single-instance mutex and continue normally.
                 appRetry.ReacquireSingleInstanceMutex();
+                _settingsWindow?.SyncStartupToggles();
+            }
+        }
+
+        private void HandleElevatedStartupToggle(bool enable)
+        {
+            if (enable)
+            {
+                if (HardwareMonitorService.CheckIsElevated())
+                {
+                    StartupManager.RegisterElevatedStartupInCurrentProcess();
+                    _settingsWindow?.SyncStartupToggles();
+                    SyncMenuAndTrayState();
+                }
+                else
+                {
+                    RequestRestartAsAdmin("--enable-elevated-startup");
+                }
+            }
+            else
+            {
+                bool hadAutoBoot = StartupManager.IsStartupEnabled();
+                bool removed = StartupManager.TryRemoveElevatedStartup(allowUacPrompt: true);
+                if (removed && hadAutoBoot)
+                {
+                    StartupManager.SetRegistryStartupEnabled(true);
+                }
+                _settingsWindow?.SyncStartupToggles();
+                SyncMenuAndTrayState();
             }
         }
         private void MenuTrayClockBar_Click(object sender, RoutedEventArgs e)

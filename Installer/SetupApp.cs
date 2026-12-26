@@ -117,7 +117,7 @@ namespace TehranWidgetSetup
                 }
             }
             Version v = asm.GetName().Version;
-            return v != null ? string.Format("{0}.{1}.{2}", v.Major, v.Minor, v.Build) : "1.3.0";
+            return v != null ? string.Format("{0}.{1}.{2}", v.Major, v.Minor, v.Build) : "1.3.1";
         }
 
         private static void RenderPreview(string pngPath)
@@ -236,6 +236,23 @@ namespace TehranWidgetSetup
                 }
                 Registry.CurrentUser.DeleteSubKeyTree(UninstallRegKey, false);
                 Registry.CurrentUser.DeleteSubKeyTree(LegacyUninstallRegKey, false);
+            }
+            catch { }
+
+            // Also remove any zero-UAC elevated logon task created by the widget.
+            try
+            {
+                using (Process p = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "schtasks.exe",
+                    Arguments = "/Delete /TN \"IranClockDesktopWidget\" /F",
+                    WindowStyle = ProcessWindowStyle.Hidden,
+                    CreateNoWindow = true,
+                    UseShellExecute = false
+                }))
+                {
+                    if (p != null) p.WaitForExit(3000);
+                }
             }
             catch { }
 

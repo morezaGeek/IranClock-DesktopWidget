@@ -502,7 +502,7 @@
                                           VerticalAlignment="Center"
                                           Margin="0,0,7,0" />
                                     <TextBlock x:Name="UpdateBannerTitle"
-                                               Text="Update Available · v1.3.0"
+                                               Text="Update Available · v1.3.1"
                                                FontSize="11.5"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource PrimaryTextBrush}"
@@ -1144,7 +1144,7 @@
                                                 Click="RunAsAdminButton_Click"
                                                 Cursor="Hand"
                                                 FocusVisualStyle="{x:Null}"
-                                                ToolTip="Windows requires Administrator privileges to read CPU die temperature via PawnIO. Click to restart as Administrator.">
+                                                ToolTip="Click once to enable live CPU Temp (automatically saved via Task Scheduler for future boots when Auto-Boot is on)">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="Button">
                                                     <Border x:Name="AdmPill"

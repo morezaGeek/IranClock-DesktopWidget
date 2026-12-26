@@ -704,6 +704,19 @@
                                     </ComboBox>
                                 </Grid>
 
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Auto-Start with CPU Temp (No UAC)" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
+                                        <TextBlock Text="Registers a Windows logon task so you never click Admin again" FontSize="10.5" Foreground="#7E93B3" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="ElevatedStartupToggle" Grid.Column="1" Style="{StaticResource GlassToggleStyle}"
+                                              VerticalAlignment="Center" Click="ElevatedStartupToggle_Click" />
+                                </Grid>
+
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -813,7 +826,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock x:Name="VersionLabelText" Text="IranClock&amp;DesktopWidget v1.3.0" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
+                                        <TextBlock x:Name="VersionLabelText" Text="IranClock&amp;DesktopWidget v1.3.1" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
                                         <TextBlock x:Name="UpdateStatusText" Text="Up to date · Checks GitHub every 1 hour" FontSize="10.5" Foreground="#7E93B3" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="GitHub" Style="{StaticResource PillButtonStyle}" Padding="10,5" Margin="10,0,0,0" VerticalAlignment="Center" Click="GitHubLinkButton_Click" />

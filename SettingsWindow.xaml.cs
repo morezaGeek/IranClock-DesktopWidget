@@ -50,6 +50,7 @@ namespace TehranWidget
         public event Action? SettingsApplied;
         public event Action<CityOption>? CitySelected;
         public event Action<bool>? StartupToggled;
+        public event Action<bool>? ElevatedStartupToggled;
         public event Action<UpdateInfo?>? UpdateFound;
         public event Action? InstallUpdateRequested;
         public event Action? RunAsAdminRequested;
@@ -114,6 +115,7 @@ namespace TehranWidget
             ShowSecondsToggle.IsChecked = _settings.ShowSeconds;
             LockPositionToggle.IsChecked = _settings.LockPosition;
             StartupToggle.IsChecked = StartupManager.IsStartupEnabled();
+            ElevatedStartupToggle.IsChecked = StartupManager.IsElevatedStartupEnabled();
             TaskbarButtonToggle.IsChecked = _settings.ShowInTaskbarButton;
 
             TrayOffsetText.Text = $"{_settings.TrayClockOffsetX} px";
@@ -363,9 +365,20 @@ namespace TehranWidget
             }
         }
 
+        public void SyncStartupToggles()
+        {
+            StartupToggle.IsChecked = StartupManager.IsStartupEnabled();
+            ElevatedStartupToggle.IsChecked = StartupManager.IsElevatedStartupEnabled();
+        }
+
         private void RunAsAdminButton_Click(object sender, RoutedEventArgs e)
         {
             RunAsAdminRequested?.Invoke();
+        }
+
+        private void ElevatedStartupToggle_Click(object sender, RoutedEventArgs e)
+        {
+            ElevatedStartupToggled?.Invoke(ElevatedStartupToggle.IsChecked == true);
         }
 
         private void CityComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
