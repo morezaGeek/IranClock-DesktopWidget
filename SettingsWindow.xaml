@@ -697,9 +697,9 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="Sensor Refresh Rate" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
                                     <ComboBox x:Name="HardwareIntervalComboBox" Grid.Column="1" Style="{StaticResource DarkComboBoxStyle}" SelectionChanged="HardwareIntervalComboBox_SelectionChanged">
-                                        <ComboBoxItem Content="1 second (Fast)" Tag="1" />
-                                        <ComboBoxItem Content="2 seconds (Recommended)" Tag="2" />
-                                        <ComboBoxItem Content="3 seconds (Balanced)" Tag="3" />
+                                        <ComboBoxItem Content="1 second (Default)" Tag="1" />
+                                        <ComboBoxItem Content="2 seconds (Balanced)" Tag="2" />
+                                        <ComboBoxItem Content="3 seconds (Low CPU)" Tag="3" />
                                         <ComboBoxItem Content="5 seconds (Ultra-Low CPU)" Tag="5" />
                                     </ComboBox>
                                 </Grid>
@@ -826,7 +826,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock x:Name="VersionLabelText" Text="IranClock&amp;DesktopWidget v1.3.1" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
+                                        <TextBlock x:Name="VersionLabelText" Text="IranClock&amp;DesktopWidget v1.3.2" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
                                         <TextBlock x:Name="UpdateStatusText" Text="Up to date · Checks GitHub every 1 hour" FontSize="10.5" Foreground="#7E93B3" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="GitHub" Style="{StaticResource PillButtonStyle}" Padding="10,5" Margin="10,0,0,0" VerticalAlignment="Center" Click="GitHubLinkButton_Click" />
