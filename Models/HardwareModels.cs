@@ -16,6 +16,9 @@ namespace TehranWidget.Models
         public double? GpuClockMhz { get; init; }
         public double? GpuLoadPercent { get; init; }
 
+        public double? DramPowerWatts { get; init; }
+        public double? PlatformPowerWatts { get; init; }
+
         public bool IsElevated { get; init; }
         public bool NeedsAdminForCpuTemp { get; init; }
         public string CpuClockSource { get; init; } = "None";

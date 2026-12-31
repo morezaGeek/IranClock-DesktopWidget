@@ -27,6 +27,8 @@ namespace TehranWidget.Services
         private IntPtr _cCpuUtil = IntPtr.Zero;
         private IntPtr _cRaplPkg = IntPtr.Zero;
         private IntPtr _cRaplPp0 = IntPtr.Zero;
+        private IntPtr _cRaplDram = IntPtr.Zero;
+        private IntPtr _cRaplPsys = IntPtr.Zero;
         private bool _pdhPrimed;
 
         // Native NVML state (NVIDIA GPU Temp, Power, Clock, Load — zero admin!)
@@ -114,6 +116,8 @@ namespace TehranWidget.Services
                 PdhAddEnglishCounter(_pdhQuery, @"\Processor Information(_Total)\% Processor Utility", IntPtr.Zero, out _cCpuUtil);
                 PdhAddEnglishCounter(_pdhQuery, @"\Energy Meter(RAPL_Package0_PKG)\Power", IntPtr.Zero, out _cRaplPkg);
                 PdhAddEnglishCounter(_pdhQuery, @"\Energy Meter(RAPL_Package0_PP0)\Power", IntPtr.Zero, out _cRaplPp0);
+                PdhAddEnglishCounter(_pdhQuery, @"\Energy Meter(RAPL_Package0_DRAM)\Power", IntPtr.Zero, out _cRaplDram);
+                PdhAddEnglishCounter(_pdhQuery, @"\Energy Meter(RAPL_Package0_PSYS)\Power", IntPtr.Zero, out _cRaplPsys);
 
                 // First priming collect so rate counters are ready on the next Sample()
                 if (PdhCollectQueryData(_pdhQuery) == 0)
@@ -224,13 +228,16 @@ namespace TehranWidget.Services
                 double? gpuClockMhz = null;
                 double? gpuLoadPct = null;
 
+                double? dramPowerW = null;
+                double? platformPowerW = null;
+
                 string cpuClockSource = "None";
                 string cpuTempSource = "None";
                 string cpuPowerSource = "None";
                 string gpuSource = "None";
 
-                // 1. Native Windows PDH (CPU Clock, Load, RAPL Power — zero admin)
-                SamplePdh(ref cpuClockMhz, ref cpuLoadPct, ref cpuPowerW, ref cpuClockSource, ref cpuPowerSource);
+                // 1. Native Windows PDH (CPU Clock, Load, RAPL Power, DRAM, PSYS — zero admin)
+                SamplePdh(ref cpuClockMhz, ref cpuLoadPct, ref cpuPowerW, ref dramPowerW, ref platformPowerW, ref cpuClockSource, ref cpuPowerSource);
 
                 // 2. Native NVIDIA NVML (GPU Temp, Power, Clock, Load — zero admin)
                 SampleNvml(ref gpuTempC, ref gpuPowerW, ref gpuClockMhz, ref gpuLoadPct, ref gpuSource);
@@ -278,6 +285,9 @@ namespace TehranWidget.Services
                     GpuClockMhz = gpuClockMhz,
                     GpuLoadPercent = gpuLoadPct,
 
+                    DramPowerWatts = dramPowerW,
+                    PlatformPowerWatts = platformPowerW,
+
                     IsElevated = _isElevated,
                     NeedsAdminForCpuTemp = needsAdminForCpuTemp,
                     CpuClockSource = cpuClockSource,
@@ -292,6 +302,8 @@ namespace TehranWidget.Services
             ref double? cpuClockMhz,
             ref double? cpuLoadPct,
             ref double? cpuPowerW,
+            ref double? dramPowerW,
+            ref double? platformPowerW,
             ref string cpuClockSource,
             ref string cpuPowerSource)
         {
@@ -333,6 +345,18 @@ namespace TehranWidget.Services
                 {
                     cpuPowerW = raplPkgMw.Value / 1000.0;
                     cpuPowerSource = "PDH-RAPL";
+                }
+
+                double? raplDramMw = ReadPdhDouble(_cRaplDram);
+                if (raplDramMw.HasValue && raplDramMw.Value > 50.0 && raplDramMw.Value < 150000.0)
+                {
+                    dramPowerW = raplDramMw.Value / 1000.0;
+                }
+
+                double? raplPsysMw = ReadPdhDouble(_cRaplPsys);
+                if (raplPsysMw.HasValue && raplPsysMw.Value > 500.0 && raplPsysMw.Value < 600000.0)
+                {
+                    platformPowerW = raplPsysMw.Value / 1000.0;
                 }
                 else
                 {

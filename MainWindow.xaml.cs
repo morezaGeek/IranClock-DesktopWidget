@@ -706,24 +706,54 @@ namespace TehranWidget
             else
             {
                 PowerInputStatusText.Text = $"AC · {pctLabel}";
-                PowerInputWattsText.Text = pwr.RateWatts.HasValue
-                    ? string.Format(CultureInfo.InvariantCulture, "{0:0.0} W", Math.Abs(pwr.RateWatts.Value))
-                    : "AC Idle";
-                PowerInputWattsText.Foreground = (Brush)Resources["SecondaryTextBrush"];
+                if (_lastHardwareSnapshot?.PlatformPowerWatts.HasValue == true)
+                {
+                    PowerInputWattsText.Text = string.Format(CultureInfo.InvariantCulture, "{0:0.0} W", _lastHardwareSnapshot.PlatformPowerWatts.Value);
+                    PowerInputWattsText.Foreground = (Brush)Resources["AccentTextBrush"];
+                }
+                else if (_lastHardwareSnapshot?.TotalPowerWatts.HasValue == true)
+                {
+                    double acLoad = _lastHardwareSnapshot.TotalPowerWatts.Value + (_lastHardwareSnapshot.DramPowerWatts ?? 0.0);
+                    PowerInputWattsText.Text = string.Format(CultureInfo.InvariantCulture, "~{0:0.0} W", acLoad);
+                    PowerInputWattsText.Foreground = (Brush)Resources["AccentTextBrush"];
+                }
+                else
+                {
+                    PowerInputWattsText.Text = pwr.RateWatts.HasValue
+                        ? string.Format(CultureInfo.InvariantCulture, "{0:0.0} W", Math.Abs(pwr.RateWatts.Value))
+                        : "AC Idle";
+                    PowerInputWattsText.Foreground = (Brush)Resources["SecondaryTextBrush"];
+                }
             }
 
             var tipLines = new List<string>
             {
                 $"Laptop Power Status: {PowerInputStatusText.Text}"
             };
+            if (_lastHardwareSnapshot?.PlatformPowerWatts.HasValue == true)
+            {
+                tipLines.Add(string.Format(CultureInfo.InvariantCulture, "Platform System Power (RAPL PSYS): {0:0.0} W", _lastHardwareSnapshot.PlatformPowerWatts.Value));
+            }
             if (pwr.RateWatts.HasValue)
             {
-                string dir = pwr.IsCharging ? "Battery Charge Input" : (pwr.IsDischarging ? "Battery Discharge" : "Battery Rate");
+                string dir = pwr.IsCharging ? "Battery Charge Input" : (pwr.IsDischarging ? "Battery Discharge" : "Battery Charge Rate");
                 tipLines.Add(string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.0} W", dir, Math.Abs(pwr.RateWatts.Value)));
                 if (pwr.IsCharging && _lastHardwareSnapshot?.TotalPowerWatts.HasValue == true)
                 {
-                    double estAdapter = Math.Abs(pwr.RateWatts.Value) + _lastHardwareSnapshot.TotalPowerWatts.Value;
-                    tipLines.Add(string.Format(CultureInfo.InvariantCulture, "Est. Adapter Total (Charge + CPU/GPU): ~{0:0.0} W", estAdapter));
+                    double estAdapter = Math.Abs(pwr.RateWatts.Value) + _lastHardwareSnapshot.TotalPowerWatts.Value + (_lastHardwareSnapshot.DramPowerWatts ?? 0.0);
+                    tipLines.Add(string.Format(CultureInfo.InvariantCulture, "Est. Adapter Total (Charge + CPU/GPU/DRAM): ~{0:0.0} W", estAdapter));
+                }
+            }
+            if (!pwr.IsCharging && !pwr.IsDischarging && _lastHardwareSnapshot?.TotalPowerWatts.HasValue == true)
+            {
+                double acLoad = _lastHardwareSnapshot.TotalPowerWatts.Value + (_lastHardwareSnapshot.DramPowerWatts ?? 0.0);
+                string dramNote = _lastHardwareSnapshot.DramPowerWatts.HasValue
+                    ? string.Format(CultureInfo.InvariantCulture, " (incl. {0:0.1} W DRAM)", _lastHardwareSnapshot.DramPowerWatts.Value)
+                    : "";
+                tipLines.Add(string.Format(CultureInfo.InvariantCulture, "Measured AC System Load: ~{0:0.0} W{1}", acLoad, dramNote));
+                if (!_lastHardwareSnapshot.PlatformPowerWatts.HasValue)
+                {
+                    tipLines.Add("Battery is full (0.0 W charge); motherboard has no dedicated wall-adapter sensor (PSYS).");
                 }
             }
             if (pwr.VoltageVolts.HasValue)
