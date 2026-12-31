@@ -502,7 +502,7 @@
                                           VerticalAlignment="Center"
                                           Margin="0,0,7,0" />
                                     <TextBlock x:Name="UpdateBannerTitle"
-                                               Text="Update Available · v1.3.2"
+                                               Text="Update Available · v1.4.0"
                                                FontSize="11.5"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource PrimaryTextBrush}"
@@ -1330,6 +1330,62 @@
                                 </StackPanel>
                             </Border>
                         </Grid>
+
+                        <!-- Optional Laptop Power Input Strip (disabled by default; enabled in Settings) -->
+                        <Border x:Name="PowerInputCardBorder"
+                                Visibility="Collapsed"
+                                Background="{DynamicResource SubCardBgBrush}"
+                                BorderBrush="{DynamicResource SubCardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="11,8"
+                                Margin="0,8,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="M 4,1.5 L 4,4.2 M 8,1.5 L 8,4.2 M 2.5,4.2 L 9.5,4.2 L 9.5,6.4 A 3.5,3.5 0 0 1 6,9.9 A 3.5,3.5 0 0 1 2.5,6.4 Z M 6,9.9 L 6,11.5"
+                                          Stroke="{DynamicResource AccentTextBrush}"
+                                          StrokeThickness="1.2"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"
+                                          StrokeLineJoin="Round"
+                                          Width="12" Height="12"
+                                          Margin="0,0,6,0"
+                                          VerticalAlignment="Center" />
+                                    <TextBlock Text="POWER INPUT"
+                                               FontSize="10"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource AccentTextBrush}"
+                                               VerticalAlignment="Center" />
+                                    <Border Background="{DynamicResource AccentPillBgBrush}"
+                                            BorderBrush="{DynamicResource AccentPillBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Padding="6,1"
+                                            Margin="7,0,0,0"
+                                            VerticalAlignment="Center">
+                                        <TextBlock x:Name="PowerInputStatusText"
+                                                   Text="Detecting..."
+                                                   FontSize="9.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AccentTextBrush}" />
+                                    </Border>
+                                </StackPanel>
+
+                                <TextBlock x:Name="PowerInputWattsText"
+                                           Grid.Column="1"
+                                           Text="-- W"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                           Typography.NumeralAlignment="Tabular"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
 
                         <!-- Hardware Footer: Model Names + Total Combined Power -->
                         <Grid Margin="3,7,3,0">

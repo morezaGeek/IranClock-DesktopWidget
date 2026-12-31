@@ -37,6 +37,7 @@ namespace TehranWidget
 
         private HardwareMonitorService? _hardwareService;
         private HardwareSnapshot? _lastHardwareSnapshot;
+        private LaptopPowerSnapshot? _lastPowerInputSnapshot;
         private bool _isSamplingHardware;
 
         private TrayClockBarWindow? _trayClockBar;
@@ -266,6 +267,14 @@ namespace TehranWidget
             ApplyThemeAndAccent();
         }
 
+        public void SetLaptopPowerForPreview(LaptopPowerSnapshot powerSnap)
+        {
+            _settings.ShowPowerInput = true;
+            _lastPowerInputSnapshot = powerSnap;
+            ApplyHardwareVisibilityUi();
+            ApplyPowerInputSnapshot(powerSnap);
+        }
+
         public async Task<HardwareSnapshot> SampleHardwareForPreviewAsync()
         {
             EnsureHardwareService();
@@ -448,6 +457,9 @@ namespace TehranWidget
         private void ApplyHardwareVisibilityUi()
         {
             HardwareSectionPanel.Visibility = _settings.ShowHardware ? Visibility.Visible : Visibility.Collapsed;
+            PowerInputCardBorder.Visibility = (_settings.ShowHardware && _settings.ShowPowerInput)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             UpdateHardwareSwitchColors(ThemeCatalog.Resolve(_settings.Theme));
         }
 
@@ -501,12 +513,19 @@ namespace TehranWidget
             _isSamplingHardware = true;
             try
             {
-                HardwareSnapshot snap = await Task.Run(() =>
+                bool readPowerInput = _settings.ShowPowerInput;
+                (HardwareSnapshot snap, LaptopPowerSnapshot? powerSnap) = await Task.Run(() =>
                 {
                     EnsureHardwareService();
-                    return _hardwareService!.Sample();
+                    HardwareSnapshot hw = _hardwareService!.Sample();
+                    LaptopPowerSnapshot? pwr = readPowerInput ? LaptopPowerService.Sample() : null;
+                    return (hw, pwr);
                 });
                 ApplyHardwareSnapshot(snap);
+                if (readPowerInput && powerSnap != null)
+                {
+                    ApplyPowerInputSnapshot(powerSnap);
+                }
             }
             catch
             {
@@ -632,6 +651,91 @@ namespace TehranWidget
             }
 
             _settingsWindow?.UpdateHardwareStatus(snap);
+        }
+
+        private void ApplyPowerInputSnapshot(LaptopPowerSnapshot pwr)
+        {
+            _lastPowerInputSnapshot = pwr;
+            if (!_settings.ShowPowerInput)
+            {
+                PowerInputCardBorder.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            PowerInputCardBorder.Visibility = Visibility.Visible;
+            bool light = ThemeCatalog.Resolve(_settings.Theme).IsLight;
+
+            if (!pwr.HasBattery)
+            {
+                PowerInputStatusText.Text = "Desktop · AC";
+                PowerInputWattsText.Text = "No Battery";
+                PowerInputWattsText.Foreground = (Brush)Resources["MutedTextBrush"];
+                PowerInputCardBorder.ToolTip = "No laptop battery sensor detected on this PC.\nYou can turn off Power Input in Settings → System Monitor.";
+                return;
+            }
+
+            string pctLabel = pwr.BatteryPercent.HasValue ? $"{pwr.BatteryPercent.Value}%" : "--%";
+            if (pwr.IsCharging)
+            {
+                PowerInputStatusText.Text = $"Charging · {pctLabel}";
+                if (pwr.RateWatts.HasValue && Math.Abs(pwr.RateWatts.Value) >= 0.05)
+                {
+                    PowerInputWattsText.Text = string.Format(CultureInfo.InvariantCulture, "+{0:0.0} W", Math.Abs(pwr.RateWatts.Value));
+                    PowerInputWattsText.Foreground = new SolidColorBrush(light ? Color.FromRgb(4, 120, 87) : Color.FromRgb(52, 211, 153));
+                }
+                else
+                {
+                    PowerInputWattsText.Text = "AC Charging";
+                    PowerInputWattsText.Foreground = (Brush)Resources["AccentTextBrush"];
+                }
+            }
+            else if (pwr.IsDischarging)
+            {
+                PowerInputStatusText.Text = $"Battery · {pctLabel}";
+                if (pwr.RateWatts.HasValue && Math.Abs(pwr.RateWatts.Value) >= 0.05)
+                {
+                    PowerInputWattsText.Text = string.Format(CultureInfo.InvariantCulture, "-{0:0.0} W", Math.Abs(pwr.RateWatts.Value));
+                    PowerInputWattsText.Foreground = new SolidColorBrush(light ? Color.FromRgb(180, 83, 9) : Color.FromRgb(251, 191, 36));
+                }
+                else
+                {
+                    PowerInputWattsText.Text = "On Battery";
+                    PowerInputWattsText.Foreground = (Brush)Resources["SecondaryTextBrush"];
+                }
+            }
+            else
+            {
+                PowerInputStatusText.Text = $"AC · {pctLabel}";
+                PowerInputWattsText.Text = pwr.RateWatts.HasValue
+                    ? string.Format(CultureInfo.InvariantCulture, "{0:0.0} W", Math.Abs(pwr.RateWatts.Value))
+                    : "AC Idle";
+                PowerInputWattsText.Foreground = (Brush)Resources["SecondaryTextBrush"];
+            }
+
+            var tipLines = new List<string>
+            {
+                $"Laptop Power Status: {PowerInputStatusText.Text}"
+            };
+            if (pwr.RateWatts.HasValue)
+            {
+                string dir = pwr.IsCharging ? "Battery Charge Input" : (pwr.IsDischarging ? "Battery Discharge" : "Battery Rate");
+                tipLines.Add(string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.0} W", dir, Math.Abs(pwr.RateWatts.Value)));
+                if (pwr.IsCharging && _lastHardwareSnapshot?.TotalPowerWatts.HasValue == true)
+                {
+                    double estAdapter = Math.Abs(pwr.RateWatts.Value) + _lastHardwareSnapshot.TotalPowerWatts.Value;
+                    tipLines.Add(string.Format(CultureInfo.InvariantCulture, "Est. Adapter Total (Charge + CPU/GPU): ~{0:0.0} W", estAdapter));
+                }
+            }
+            if (pwr.VoltageVolts.HasValue)
+            {
+                tipLines.Add(string.Format(CultureInfo.InvariantCulture, "Voltage: {0:0.00} V", pwr.VoltageVolts.Value));
+            }
+            if (pwr.RemainingWh.HasValue && pwr.FullChargedWh.HasValue)
+            {
+                tipLines.Add(string.Format(CultureInfo.InvariantCulture, "Capacity: {0:0.1} / {1:0.1} Wh", pwr.RemainingWh.Value, pwr.FullChargedWh.Value));
+            }
+            tipLines.Add($"Source: {pwr.Source}");
+            PowerInputCardBorder.ToolTip = string.Join("\n", tipLines);
         }
 
         private static void SetUsageBar(ColumnDefinition fill, ColumnDefinition rest, double percent)
@@ -805,6 +909,10 @@ namespace TehranWidget
             if (_lastHardwareSnapshot != null)
             {
                 ApplyHardwareSnapshot(_lastHardwareSnapshot);
+            }
+            if (_lastPowerInputSnapshot != null)
+            {
+                ApplyPowerInputSnapshot(_lastPowerInputSnapshot);
             }
             ApplyGlowColors(palette);
         }

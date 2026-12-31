@@ -117,7 +117,7 @@ namespace TehranWidgetSetup
                 }
             }
             Version v = asm.GetName().Version;
-            return v != null ? string.Format("{0}.{1}.{2}", v.Major, v.Minor, v.Build) : "1.3.2";
+            return v != null ? string.Format("{0}.{1}.{2}", v.Major, v.Minor, v.Build) : "1.4.0";
         }
 
         private static void RenderPreview(string pngPath)

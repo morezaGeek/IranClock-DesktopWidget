@@ -100,6 +100,12 @@ namespace TehranWidget
                 return;
             }
 
+            if (e.Args.Length >= 2 && string.Equals(e.Args[0], "--render-power-preview", StringComparison.OrdinalIgnoreCase))
+            {
+                await RunPowerPreviewAsync(e.Args[1]);
+                return;
+            }
+
             if (e.Args.Length >= 1 && string.Equals(e.Args[0], "--bench-cpu", StringComparison.OrdinalIgnoreCase))
             {
                 string? outFile = e.Args.Length >= 2 ? e.Args[1] : null;
@@ -504,6 +510,92 @@ namespace TehranWidget
                 }
 
                 trayBar.Close();
+                window.Close();
+                Shutdown(0);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex.ToString());
+                Shutdown(1);
+            }
+        }
+
+        private async Task RunPowerPreviewAsync(string outDir)
+        {
+            try
+            {
+                Directory.CreateDirectory(outDir);
+                // Also verify live LaptopPowerService.Sample() executes cleanly on this machine
+                LaptopPowerSnapshot livePower = LaptopPowerService.Sample();
+                Console.WriteLine($"LIVE_POWER: HasBattery={livePower.HasBattery} AC={livePower.IsAcOnline} Source={livePower.Source}");
+
+                var clockService = new TehranClockService();
+                var weatherService = new WeatherService(clockService);
+                var geocodingService = new GeocodingService();
+                var settingsService = new SettingsService();
+                var updateService = new UpdateService();
+                var settings = new WidgetSettings
+                {
+                    ShowWeather = true,
+                    ShowHardware = true,
+                    ShowPowerInput = true,
+                    ShowSeconds = false,
+                    Theme = "SageMist",
+                    AccentColor = "Auto",
+                    GlassOpacity = 0.94,
+                    TextContrast = "Strong",
+                    FontId = "Roboto",
+                    ForecastCollapsed = true
+                };
+
+                var window = new MainWindow(clockService, weatherService, geocodingService, settingsService, settings, previewMode: true)
+                {
+                    ShowActivated = false,
+                    Left = 40,
+                    Top = 40
+                };
+                MainWindow = window;
+                window.Show();
+
+                await window.LoadWeatherForPreviewAsync(TimeSpan.FromSeconds(12));
+                HardwareSnapshot liveSnap = await window.SampleHardwareForPreviewAsync();
+
+                var sampleLaptop = new LaptopPowerSnapshot
+                {
+                    HasBattery = true,
+                    IsAcOnline = true,
+                    IsCharging = true,
+                    BatteryPercent = 74,
+                    RateWatts = 48.6,
+                    VoltageVolts = 12.48,
+                    RemainingWh = 51.8,
+                    FullChargedWh = 70.0,
+                    Source = "Battery-IOCTL"
+                };
+
+                window.SetLaptopPowerForPreview(sampleLaptop);
+                await FlushLayoutAsync();
+                RenderElementToPng(window.OuterCaptureGrid, Path.Combine(outDir, "v140_laptop_power_sage.png"), 150.0);
+
+                window.SetThemeForPreview("Obsidian", opacity: 0.92, accent: "Auto");
+                window.SetLaptopPowerForPreview(sampleLaptop);
+                await FlushLayoutAsync();
+                RenderElementToPng(window.OuterCaptureGrid, Path.Combine(outDir, "v140_laptop_power_obsidian.png"), 150.0);
+
+                // Settings scrolled to System Monitor showing the new toggle
+                var settingsWin = new SettingsWindow(settings, geocodingService, updateService, null, liveSnap)
+                {
+                    ShowActivated = false,
+                    Left = 520,
+                    Top = 40
+                };
+                settingsWin.Show();
+                await FlushLayoutAsync();
+                settingsWin.SettingsScrollViewer.ScrollToVerticalOffset(560);
+                await FlushLayoutAsync();
+                RenderElementToPng(settingsWin.SettingsRootGrid, Path.Combine(outDir, "v140_settings_power.png"), 150.0);
+                settingsWin.Close();
+
                 window.Close();
                 Shutdown(0);
             }

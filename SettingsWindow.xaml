@@ -693,6 +693,19 @@
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Show Laptop Power Input" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
+                                        <TextBlock Text="Battery charge/discharge wattage &amp; AC status (for laptops)" FontSize="10.5" Foreground="#7E93B3" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="ShowPowerInputToggle" Grid.Column="1" Style="{StaticResource GlassToggleStyle}"
+                                              VerticalAlignment="Center" Click="ShowPowerInputToggle_Click" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="185" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="Sensor Refresh Rate" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
@@ -826,7 +839,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock x:Name="VersionLabelText" Text="IranClock&amp;DesktopWidget v1.3.2" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
+                                        <TextBlock x:Name="VersionLabelText" Text="IranClock&amp;DesktopWidget v1.4.0" FontSize="12" FontWeight="Medium" Foreground="#F1F5F9" />
                                         <TextBlock x:Name="UpdateStatusText" Text="Up to date · Checks GitHub every 1 hour" FontSize="10.5" Foreground="#7E93B3" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="GitHub" Style="{StaticResource PillButtonStyle}" Padding="10,5" Margin="10,0,0,0" VerticalAlignment="Center" Click="GitHubLinkButton_Click" />

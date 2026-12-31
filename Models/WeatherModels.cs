@@ -80,6 +80,7 @@ namespace TehranWidget.Models
         public bool ShowWeather { get; set; } = false;
         public bool ForecastCollapsed { get; set; } = false;
         public bool ShowHardware { get; set; } = true;
+        public bool ShowPowerInput { get; set; } = false;
         public int HardwareRefreshSeconds { get; set; } = 1;
         public bool ShowSeconds { get; set; } = false;
 

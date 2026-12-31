@@ -108,6 +108,7 @@ namespace TehranWidget
 
             ShowWeatherToggle.IsChecked = _settings.ShowWeather;
             ShowHardwareToggle.IsChecked = _settings.ShowHardware;
+            ShowPowerInputToggle.IsChecked = _settings.ShowPowerInput;
             TrayClockBarToggle.IsChecked = _settings.ShowTrayClockBar;
             TrayIconToggle.IsChecked = _settings.ShowTrayIcon;
             HideDesktopToggle.IsChecked = _settings.HideDesktopWidget;
@@ -350,6 +351,12 @@ namespace TehranWidget
         private void ShowHardwareToggle_Click(object sender, RoutedEventArgs e)
         {
             _settings.ShowHardware = ShowHardwareToggle.IsChecked == true;
+            SettingsApplied?.Invoke();
+        }
+
+        private void ShowPowerInputToggle_Click(object sender, RoutedEventArgs e)
+        {
+            _settings.ShowPowerInput = ShowPowerInputToggle.IsChecked == true;
             SettingsApplied?.Invoke();
         }
 
