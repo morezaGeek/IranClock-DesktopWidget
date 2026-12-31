@@ -346,6 +346,15 @@ namespace TehranWidget.Services
                     cpuPowerW = raplPkgMw.Value / 1000.0;
                     cpuPowerSource = "PDH-RAPL";
                 }
+                else
+                {
+                    double? raplPp0Mw = ReadPdhDouble(_cRaplPp0);
+                    if (raplPp0Mw.HasValue && raplPp0Mw.Value > 50.0 && raplPp0Mw.Value < 600000.0)
+                    {
+                        cpuPowerW = raplPp0Mw.Value / 1000.0;
+                        cpuPowerSource = "PDH-RAPL-PP0";
+                    }
+                }
 
                 double? raplDramMw = ReadPdhDouble(_cRaplDram);
                 if (raplDramMw.HasValue && raplDramMw.Value > 50.0 && raplDramMw.Value < 150000.0)
@@ -357,15 +366,6 @@ namespace TehranWidget.Services
                 if (raplPsysMw.HasValue && raplPsysMw.Value > 500.0 && raplPsysMw.Value < 600000.0)
                 {
                     platformPowerW = raplPsysMw.Value / 1000.0;
-                }
-                else
-                {
-                    double? raplPp0Mw = ReadPdhDouble(_cRaplPp0);
-                    if (raplPp0Mw.HasValue && raplPp0Mw.Value > 50.0 && raplPp0Mw.Value < 600000.0)
-                    {
-                        cpuPowerW = raplPp0Mw.Value / 1000.0;
-                        cpuPowerSource = "PDH-RAPL-PP0";
-                    }
                 }
             }
             catch
